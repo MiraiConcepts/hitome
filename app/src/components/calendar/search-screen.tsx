@@ -1,4 +1,5 @@
 import {
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -7,6 +8,7 @@ import {
 } from 'react';
 import {
   FlatList,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -55,6 +57,8 @@ const MONTH_HEIGHT = 40;
 const EDGE_HEIGHT = 48;
 const WHEN_COLUMN = 108;
 const WHEN_COLUMN_COMPACT = 94;
+/** How long a read runs before the loading bar shows. */
+const SLOW_MS = 400;
 /** How near the top a scroll gets before the year before is read. */
 const EARLIER_AT = EVENT_HEIGHT * 3;
 
@@ -110,6 +114,18 @@ export function SearchScreen({
   const words = useMemo(() => queryWords(query), [query]);
   const input = useRef<TextInput>(null);
   const list = useRef<FlatList<Row>>(null);
+  // The results narrow as each letter is typed, so a read that lands quickly
+  // needs no bar; only one still going after SLOW_MS shows it.
+  const [overdue, setOverdue] = useState(false);
+  useEffect(() => {
+    if (!search.loading) return;
+    const timer = setTimeout(() => setOverdue(true), SLOW_MS);
+    return () => {
+      clearTimeout(timer);
+      setOverdue(false);
+    };
+  }, [search.loading]);
+  const slow = search.loading && overdue;
 
   const rows = useMemo<Row[]>(
     () =>
@@ -264,7 +280,7 @@ export function SearchScreen({
 
   const body = (
     <View style={styles.body}>
-      <LoadingBar visible={search.loading} />
+      <LoadingBar visible={slow} />
       {search.partial && words.length > 0 && (
         <ThemedText
           type="small"
@@ -297,7 +313,9 @@ export function SearchScreen({
             index,
           })}
           keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
+          // Web's ScrollView takes every scroll for a drag: the jump to today
+          // when results land blurred the box mid-word.
+          keyboardDismissMode={Platform.OS === 'web' ? 'none' : 'on-drag'}
           onScroll={(e) => {
             scrollY.current = e.nativeEvent.contentOffset.y;
             if (
