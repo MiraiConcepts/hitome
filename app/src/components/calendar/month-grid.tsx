@@ -353,14 +353,14 @@ export const MonthGrid = forwardRef<MonthGridHandle, Props>(function MonthGrid(
 
   const initialIndex = indexOfMonth(initialMonth);
   /** The row the grid opens on. Today's own month opens a row above today's
-   *  week so it is not flush against the header; anything else — a deep link,
-   *  or web — opens at the month's first row. */
+   *  week so it is not flush against the header, so what is coming up shows
+   *  below it; anything else (a deep link) opens at the month's first row. */
   const launchRow = useMemo(() => {
     const month = months[initialIndex];
     const today0 = parseDay(today) ?? new Date();
     const isTodaysMonth =
       month.year === today0.getFullYear() && month.month0 === today0.getMonth();
-    if (!isTodaysMonth || Platform.OS === 'web') return snapRows[initialIndex];
+    if (!isTodaysMonth) return snapRows[initialIndex];
     const row = weekIndexOfDay(today0, rangeStart) - TODAY_LANDING_ROW;
     return Math.min(Math.max(row, 0), weeks.length - VISIBLE_ROWS);
   }, [months, snapRows, initialIndex, today, rangeStart, weeks.length]);
@@ -371,6 +371,17 @@ export const MonthGrid = forwardRef<MonthGridHandle, Props>(function MonthGrid(
    *  next month's first row, so reading it opened 31 October as November,
    *  October all dimmed. */
   const inLaunchPose = useRef(launchRow !== snapRows[initialIndex]);
+  /** Web only: the launch row, made a snap position of its own while the grid
+   *  rests there. Only month-start rows are snap positions, so without it the
+   *  browser pulled the launch pose straight back to the month's first row.
+   *  Dropped once the scroll leaves it, so paging is by month again. */
+  const [launchSnap, setLaunchSnap] = useState<number | null>(() =>
+    Platform.OS === 'web' && inLaunchPose.current ? launchRow : null
+  );
+  const leaveLaunchPose = useCallback(() => {
+    inLaunchPose.current = false;
+    setLaunchSnap(null);
+  }, []);
   /** The row the grid is actually on — the launch pose to begin with, then the
    *  month it settles on. Restored on a pane resize, where using the month's
    *  own row instead threw the pose away on every launch: the height settles a
@@ -454,11 +465,22 @@ export const MonthGrid = forwardRef<MonthGridHandle, Props>(function MonthGrid(
 
   const handleScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     armSettle();
-    if (inLaunchPose.current) return;
     if (resizeTarget.current !== null) {
       if (Math.abs(e.nativeEvent.contentOffset.y - resizeTarget.current) >= 1)
         return;
       resizeTarget.current = null;
+    }
+    if (inLaunchPose.current) {
+      // Web raises no drag to end the pose (beginGesture), so a scroll half a
+      // row or more off the launch row does, once the grid has landed there.
+      if (
+        Platform.OS !== 'web' ||
+        !anchoredFired.current ||
+        Math.abs(e.nativeEvent.contentOffset.y - launchRow * rowHeight) <
+          rowHeight / 2
+      )
+        return;
+      leaveLaunchPose();
     }
     // The header follows the scroll live: the month is whichever one the
     // offset is nearest, with nothing to settle afterwards.
@@ -472,7 +494,7 @@ export const MonthGrid = forwardRef<MonthGridHandle, Props>(function MonthGrid(
   /** Note where a gesture began; its landing is measured from there. Only a
    *  real drag reaches this — the platform raises it for nothing else. */
   const beginGesture = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    inLaunchPose.current = false;
+    leaveLaunchPose();
     dragFrom.current = currentIndex.current;
     dragFromOffset.current = e.nativeEvent.contentOffset.y;
   };
@@ -564,7 +586,7 @@ export const MonthGrid = forwardRef<MonthGridHandle, Props>(function MonthGrid(
     ref,
     () => ({
       scrollToMonth(year, month0, animated) {
-        inLaunchPose.current = false;
+        leaveLaunchPose();
         const index = indexOfMonth({ year, month0 });
         const adjacent = Math.abs(index - currentIndex.current) <= 1;
         currentIndex.current = index;
@@ -588,6 +610,7 @@ export const MonthGrid = forwardRef<MonthGridHandle, Props>(function MonthGrid(
       onMonthChange,
       onMonthSettled,
       jumpTo,
+      leaveLaunchPose,
     ]
   );
 
@@ -607,6 +630,7 @@ export const MonthGrid = forwardRef<MonthGridHandle, Props>(function MonthGrid(
       gestures,
       dragId,
       dropOver,
+      launchSnap,
     }),
     [
       focusedMonth,
@@ -617,6 +641,7 @@ export const MonthGrid = forwardRef<MonthGridHandle, Props>(function MonthGrid(
       gestures,
       dragId,
       dropOver,
+      launchSnap,
     ]
   );
 
@@ -631,7 +656,7 @@ export const MonthGrid = forwardRef<MonthGridHandle, Props>(function MonthGrid(
       todayStr={today}
       focusedYear={focusedMonth.year}
       focusedMonth0={focusedMonth.month0}
-      isMonthStart={monthStartRows.has(index)}
+      isMonthStart={monthStartRows.has(index) || index === launchSnap}
       pulse={pulse}
       onOpenDay={onOpenDay}
       onPressEvent={onPressEvent}
