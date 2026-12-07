@@ -29,8 +29,8 @@ export const Colors = {
     /** The dotted top edge of a settings card; a step stronger than `rule`.
      *  (hitome's own.) */
     ruleStrong: '#5C6068',
-    /** hitome's one blue: tappable text, today's fill, the hold ink and the
-     *  location tag. Light enough to read as text on the dark ground (6.3:1);
+    /** hitome's blue: tappable text, the hold ink and the location tag (today's
+     *  fill has its own, TODAY_COLOR). Light enough to read as text on the dark ground (6.3:1);
      *  anything drawn on it takes dark ink. */
     link: '#5B9DFF',
   },

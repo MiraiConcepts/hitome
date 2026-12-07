@@ -110,9 +110,9 @@ helper scripts.
   confetti for one named holiday, else a calendar), not a dot. Only the month grid's tap ripple stays round.
 - **Dark only**, on every platform and in the widget (whose light half is
   the same dark agenda). There is no light palette: `useTheme()` returns
-  `Colors.dark`. One blue, `Colors.dark.link` (#5B9DFF): links, today's fill,
-  the hold ink and the location tag, which takes dark ink like the accent's
-  chips.
+  `Colors.dark`. The blue is `Colors.dark.link` (#5B9DFF): links, the hold
+  ink and the location tag, which takes dark ink like the accent's chips.
+  Today's fill is its own, deeper blue (`TODAY_COLOR`, #084BA7).
 - **Discover mode** (plan: `.claude/plans/discover-tray-plan.md`): each
   calendar is shown, discover ("tray" in code), or hidden (Settings ›
   Calendars, per device, `src/config/calendar-visibility.ts`). Discover
