@@ -164,6 +164,15 @@ const SNAP_RESTORE_MS = 300;
 const SNAP_RETRY_MS = 50;
 const SNAP_RESTORE_TRIES = 40;
 
+/** How recently the grid must have moved for a jump to treat it as still
+ *  moving: past the pause a browser leaves between the wheel stopping and its
+ *  own glide to the nearest month. */
+const UNSETTLED_MS = 700;
+/** How long the mouse wheel must be still for a trackpad's coasting to count
+ *  as over, and the longest a jump waits for that (see `restart`). */
+const WHEEL_QUIET_MS = 120;
+const HOLD_MAX_MS = 1500;
+
 /** The scroller's DOM node on web (RNW), null on native. */
 function scrollerNode(list: FlatList<string> | null): HTMLElement | null {
   if (Platform.OS !== 'web' || !list) return null;
@@ -455,6 +464,28 @@ export const MonthGrid = forwardRef<MonthGridHandle, Props>(function MonthGrid(
     []
   );
 
+  // Web: a jump asked for while the grid is still moving. A trackpad coasts on
+  // after the fingers lift, then the browser glides to the nearest month, and
+  // neither can be called off: both carried the grid away from a jump, so
+  // Today had to be clicked twice. The list is replaced by a new one, opened
+  // on the jump's row, and the movement goes with the old one.
+  const [restart, setRestart] = useState<{ run: number; row: number }>();
+  const lastMove = useRef(0);
+  const lastWheel = useRef(0);
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const onWheel = () => {
+      lastWheel.current = Date.now();
+    };
+    const options = { passive: true, capture: true };
+    window.addEventListener('wheel', onWheel, options);
+    return () => {
+      window.removeEventListener('wheel', onWheel, options);
+      if (holdTimer.current) clearTimeout(holdTimer.current);
+    };
+  }, []);
+
   /** The offset a pane resize just put the grid back on, until the scroll is
    *  seen there. Scroll events raised around the resize carry the old offset,
    *  which read against the new row height names a month far earlier (a
@@ -465,6 +496,7 @@ export const MonthGrid = forwardRef<MonthGridHandle, Props>(function MonthGrid(
 
   const handleScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     armSettle();
+    lastMove.current = Date.now();
     if (resizeTarget.current !== null) {
       if (Math.abs(e.nativeEvent.contentOffset.y - resizeTarget.current) >= 1)
         return;
@@ -557,6 +589,27 @@ export const MonthGrid = forwardRef<MonthGridHandle, Props>(function MonthGrid(
     jumpTo(launchRow * rowHeight, false);
   };
 
+  // The new list of a restart: put on its row before it is painted, and deaf
+  // to the wheel until what is left of the coasting has died down.
+  useLayoutEffect(() => {
+    const node = scrollerNode(listRef.current);
+    if (!restart || !node) return;
+    node.scrollTop = currentRow.current * rowHeight;
+    node.style.overflowY = 'hidden';
+    const from = Date.now();
+    const release = () => {
+      const now = Date.now();
+      const left = Math.max(from, lastWheel.current) + WHEEL_QUIET_MS - now;
+      if (left > 0 && now - from < HOLD_MAX_MS)
+        holdTimer.current = setTimeout(release, left);
+      else node.style.overflowY = '';
+    };
+    if (holdTimer.current) clearTimeout(holdTimer.current);
+    release();
+    // Only on a restart: a resize has its own effect, below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restart]);
+
   // Pane resize (rotation / window resize): the row height changed, so put the
   // current month back under the viewport.
   // A layout effect, so the jump lands in the same frame as the new row
@@ -591,7 +644,12 @@ export const MonthGrid = forwardRef<MonthGridHandle, Props>(function MonthGrid(
         const adjacent = Math.abs(index - currentIndex.current) <= 1;
         currentIndex.current = index;
         currentRow.current = snapRows[index];
-        jumpTo(snapOffsets[index], animated && adjacent);
+        const moved = Math.max(lastMove.current, lastWheel.current);
+        if (Platform.OS === 'web' && Date.now() - moved < UNSETTLED_MS) {
+          lastMove.current = 0;
+          const row = snapRows[index];
+          setRestart((prev) => ({ run: (prev?.run ?? 0) + 1, row }));
+        } else jumpTo(snapOffsets[index], animated && adjacent);
         // An explicit jump knows its destination synchronously, so it reports
         // it rather than waiting to be told by the scroll. Leaving this to the
         // settle timer made Today a coin flip: the fetch and the dimming hang
@@ -676,6 +734,7 @@ export const MonthGrid = forwardRef<MonthGridHandle, Props>(function MonthGrid(
   return (
     <View style={styles.pane}>
       <FlatList
+        key={restart?.run}
         ref={listRef}
         testID="month-grid"
         style={[styles.list, WEB_SNAP_CONTAINER]}
@@ -688,7 +747,7 @@ export const MonthGrid = forwardRef<MonthGridHandle, Props>(function MonthGrid(
           offset: rowHeight * index,
           index,
         })}
-        initialScrollIndex={launchRow}
+        initialScrollIndex={restart?.row ?? launchRow}
         initialNumToRender={8}
         windowSize={7}
         // No pagingEnabled: its threshold is half a page and is not tunable, so
