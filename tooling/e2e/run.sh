@@ -15,7 +15,7 @@ if ! curl -sf -o /dev/null http://localhost:8082; then
 fi
 
 # Host timezone (e.g. Asia/Singapore) so 'today' agrees between host, seeded
-# fixtures, and the browser.
+# fixtures, and the browser. E2E_TZ overrides it: UTC is what CI runs in.
 HOST_TZ=$(readlink /etc/localtime 2>/dev/null | sed 's|.*zoneinfo/||' || true)
 
 docker compose down -v --remove-orphans >/dev/null 2>&1 || true
@@ -25,7 +25,7 @@ trap 'docker compose down -v >/dev/null 2>&1' EXIT
 mkdir -p artifacts
 docker run --rm --ipc=host \
   --network hitome-e2e_default \
-  -e TZ="${HOST_TZ:-UTC}" \
+  -e TZ="${E2E_TZ:-${HOST_TZ:-UTC}}" \
   -e CI=1 \
   -v "$PWD":/e2e -w /e2e \
   "mcr.microsoft.com/playwright:$PLAYWRIGHT_TAG" \

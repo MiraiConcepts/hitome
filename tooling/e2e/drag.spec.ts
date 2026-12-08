@@ -70,12 +70,16 @@ async function put(collection: string, uid: string, body: string) {
   expect(res.ok).toBe(true);
 }
 
-/** One object as the server holds it now. */
 /** A DTSTART or DTEND line at that local time: floating as seeded, or with
- *  the TZID the app writes its own changes in. */
+ *  the TZID the app writes its own changes in (a Z where that zone is UTC, as
+ *  on a CI runner). */
 const at = (name: string, d: Date) =>
-  new RegExp(`^${name}(;TZID=[^:]+)?:${icsTime(d)}\\r?$`, "m");
+  new RegExp(
+    `^${name}(;TZID=[^:]+)?:${icsTime(d)}${d.getTimezoneOffset() === 0 ? "Z?" : ""}\\r?$`,
+    "m",
+  );
 
+/** One object as the server holds it now. */
 async function onServer(uid: string, collection = CAL): Promise<string> {
   const res = await fetch(`${RADICALE}${collection}${uid}.ics`, {
     headers: AUTH,
@@ -151,8 +155,22 @@ test("drag: move, undo, click, own day, repeating, discover", async ({
   await openMonth(page);
   await expect(chip(page, "Dragdentist")).toBeVisible({ timeout: 30_000 });
   // Until the chip itself takes the mouse: while the month first loads, a
-  // cover can lie over a chip that already counts as visible.
-  await chip(page, "Dragdentist").first().hover();
+  // cover can lie over a chip that already counts as visible. Not hover():
+  // it scrolls a covered chip about to reach it, which changes the month.
+  await expect
+    .poll(() =>
+      chip(page, "Dragdentist")
+        .first()
+        .evaluate((node) => {
+          const box = node.getBoundingClientRect();
+          const top = document.elementFromPoint(
+            box.left + box.width / 2,
+            box.top + box.height / 2,
+          );
+          return Boolean(top && (top.contains(node) || node.contains(top)));
+        }),
+    )
+    .toBe(true);
 
   // The server's answer to the save is held back, to see what shows first.
   let answer = () => {};
