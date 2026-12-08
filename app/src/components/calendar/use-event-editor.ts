@@ -110,6 +110,8 @@ export function useEventEditor({
     initial.recurrence
   );
   const [alarm, setAlarmState] = useState<AlarmState>(initial.alarm);
+  // The reminder as it was before the last switch to or from all-day.
+  const [otherAlarm, setOtherAlarm] = useState<AlarmState>({ kind: 'none' });
   const [lastValidDay, setLastValidDay] = useState(initial.startDay);
   const [problem, setProblem] = useState<EditorProblem>(null);
   // A repeating event's Save or Delete waiting on "which occurrences?".
@@ -257,7 +259,11 @@ export function useEventEditor({
     clearProblem('times');
     setAllDayState(next);
     // The alarm preset sets differ; an incompatible pick is cleared.
-    if (alarm.kind === 'set') setAlarmState({ kind: 'none' });
+    // Put back on switching back, so a change of mind loses nothing.
+    if (next !== allDay && alarm.kind !== 'foreign') {
+      setAlarmState(otherAlarm);
+      setOtherAlarm(alarm);
+    }
     setEndDayState(
       endDayForAllDay(next, { startDay, startTime, endDay, endTime })
     );
@@ -490,6 +496,9 @@ export function useEventEditor({
    * keep editing); then a form with changes asks before dropping them.
    */
   function requestDismiss(): boolean {
+    // A write under way finishes first: closed now, it would still land, or
+    // fail with no one told.
+    if (busy) return false;
     if (discardAsk) {
       setDiscardAsk(false);
       return false;
