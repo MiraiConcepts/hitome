@@ -69,6 +69,8 @@ function ensureOk(res: Response, action: string): void {
   if (!res.ok) throw new Error(`CalDAV ${action} failed (HTTP ${res.status})`);
 }
 
+const DAY_MS = 86_400_000;
+
 /** Fetch + expand all events overlapping [rangeStart, rangeEnd) across every
  *  calendar, tagging each event with its source calendar's color + marker icon. */
 export async function fetchMonth(
@@ -77,9 +79,13 @@ export async function fetchMonth(
 ): Promise<CalEvent[]> {
   const client = await getClient();
   const calendars = await getCalendars();
+  // Asked for a day wider than wanted, and cut to size by expandObjects. A
+  // server reads a time with no zone as UTC, so one near the window's edge
+  // fell outside it there but inside it here, and its absence read as a
+  // delete (see applyFetch).
   const timeRange = {
-    start: rangeStart.toISOString(),
-    end: rangeEnd.toISOString(),
+    start: new Date(rangeStart.getTime() - DAY_MS).toISOString(),
+    end: new Date(rangeEnd.getTime() + DAY_MS).toISOString(),
   };
   // One fetch per calendar in parallel; a single failure fails the month (as the
   // single-calendar version did) rather than silently dropping a calendar. A
