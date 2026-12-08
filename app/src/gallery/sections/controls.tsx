@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { WhichDates } from '@/components/calendar/which-dates';
 import { ChipRow } from '@/components/fields/chip-row';
 import {
   AddIcon,
@@ -38,7 +39,6 @@ function Toggle({ start, label }: { start: boolean; label: string }) {
 export function ControlsSection() {
   const [repeat, setRepeat] = useState<string>('weekly');
   const [cal, setCal] = useState(SAMPLE_CALENDARS[1].url);
-  const [scope, setScope] = useState('this');
   const [cooldown, setCooldown] = useState<{
     started: number;
     ms: number;
@@ -52,7 +52,7 @@ export function ControlsSection() {
       <Specimen
         name="SettingsButton"
         file="components/settings/settings-parts.tsx"
-        shows="variant text (outlined, default), filled, danger, filledDanger; disabled; busy; cooldown; long label"
+        shows="variant text (outlined, default), filled, danger (outlined red), filledDanger; disabled; busy; cooldown; long label"
       >
         <Row gap={Spacing.two}>
           <View style={styles.cell}>
@@ -150,7 +150,7 @@ export function ControlsSection() {
       <Specimen
         name="ChipRow"
         file="components/fields/chip-row.tsx"
-        shows="accent chips; calendar-coloured with marks; noMark colour (scope question); singleLine strip (native scrolls sideways, web wraps)"
+        shows="accent chips; calendar-coloured with marks; singleLine strip (native scrolls sideways, web wraps)"
       >
         <Tag>accent, wrapping</Tag>
         <ChipRow
@@ -190,15 +190,27 @@ export function ControlsSection() {
           value={cal}
           onChange={setCal}
         />
-        <Tag>own colour, noMark (the delete scope question)</Tag>
-        <ChipRow
-          options={[
-            { value: 'this', label: 'This event' },
-            { value: 'following', label: 'This and following' },
-            { value: 'all', label: 'All events' },
-          ].map((o) => ({ ...o, color: '#FF505F', noMark: true }))}
-          value={scope}
-          onChange={setScope}
+      </Specimen>
+
+      <Specimen
+        name="WhichDates"
+        file="components/calendar/which-dates.tsx"
+        shows="A repeating event's question: deleting (red), and going (two answers)"
+      >
+        <WhichDates
+          question="Delete which dates?"
+          scopes={['this', 'following', 'all']}
+          danger
+          onChoose={noop}
+          onBack={noop}
+          testID="gallery-dates-delete"
+        />
+        <WhichDates
+          question="Going on which dates?"
+          scopes={['this', 'all']}
+          onChoose={noop}
+          onBack={noop}
+          testID="gallery-dates-going"
         />
       </Specimen>
 

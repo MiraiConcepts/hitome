@@ -71,20 +71,20 @@ export function ToastsSection() {
       <Specimen
         name="SnackBar: connection bar"
         file="components/calendar/month-screen.tsx (error-banner)"
-        shows="When a fetch fails after something has loaded: offline (Retry), login rejected (web: Retry; Android without a problem text: Settings)"
+        shows="When a fetch fails after something has loaded: offline (Try again), login rejected (web: Try again; Android without a problem text: Settings)"
       >
         <View style={styles.toast}>
           <SnackBar
             icon={WifiOffIcon}
             message={offline.title}
-            action={{ label: 'Retry', onPress: noop }}
+            action={{ label: 'Try again', onPress: noop }}
           />
         </View>
         <View style={styles.toast}>
           <SnackBar
             icon={AlertCircleIcon}
             message={login.title}
-            action={{ label: 'Retry', onPress: noop }}
+            action={{ label: 'Try again', onPress: noop }}
           />
         </View>
         <View style={styles.toast}>
@@ -99,7 +99,7 @@ export function ToastsSection() {
           <SnackBar
             icon={WifiOffIcon}
             message="The calendar server didn’t answer. Check that this device is on the network or VPN the server is on, then try again, and if that fails too, try again later."
-            action={{ label: 'Retry', onPress: noop }}
+            action={{ label: 'Try again', onPress: noop }}
           />
         </View>
       </Specimen>
@@ -132,7 +132,7 @@ export function ToastsSection() {
               toast({
                 icon: WifiOffIcon,
                 message: offline.title,
-                action: 'Retry',
+                action: 'Try again',
               })
             }
           />

@@ -113,6 +113,26 @@ helper scripts.
   `Colors.dark`. The blue is `Colors.dark.link` (#5B9DFF): links, the hold
   ink and the location tag, which takes dark ink like the accent's chips.
   Today's fill is its own, deeper blue (`TODAY_COLOR`, #084BA7).
+- **One look per job** (2026-12-07; `src/utils/feedback.ts`,
+  `src/constants/icon-size.ts`, `src/components/moving-icon.tsx`):
+  - Hover and press: never a box lit up behind a thing; the thing itself
+    changes. Icons move (`MovingIcon`: each its own move under the mouse or
+    finger, then a squash and spring on the click; nothing moves untouched).
+    The month title (the one thing a fill sweeps in behind: `TitleSweep`)
+    opens the picker (its months land in
+    turn); the date under it goes to today (`TodaySheen`).
+    Buttons lift off a hard shadow and are pushed flat (`SettingsButton`).
+    Coloured text and fills brighten, then darken (`glow`), a row's title
+    turns the accent (`rowInk`), an outline lightens (`glowEdge`). The grid's
+    events keep their own.
+  - Chosen from a set (chips, calendar roles, the settings menu, the month
+    picker): tinted outline (`chosenLook`), never filled.
+  - Buttons: filled goes forward, at most one to a card; outlined is
+    everything else (Cancel, Back, Log out); red outline loses something.
+  - Delete: a red trash icon at the right of a list row, a red outlined
+    "Delete" at the left of a footer, filled red only as the last confirm.
+  - Icons: 16 beside text, 20 in a row, 24 in a header. Labels and their
+    icons are the accent (`FieldLabel`).
 - **Discover mode** (plan: `.claude/plans/discover-tray-plan.md`): each
   calendar is shown, discover ("tray" in code), or hidden (Settings ›
   Calendars, per device, `src/config/calendar-visibility.ts`). Discover

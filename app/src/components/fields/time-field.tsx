@@ -14,6 +14,7 @@ import {
 } from '@/utils/date';
 
 import { FieldChrome, type TimeFieldProps } from './field-chrome';
+import { glowEdge, type PressState } from '@/utils/feedback';
 
 export function TimeField({ value, onChange, label, testID }: TimeFieldProps) {
   const theme = useTheme();
@@ -32,12 +33,10 @@ export function TimeField({ value, onChange, label, testID }: TimeFieldProps) {
           Keyboard.dismiss();
           setOpen(true);
         }}
-        style={({ pressed }) => [
+        style={(state: PressState) => [
           styles.field,
-          {
-            borderColor: theme.backgroundSelected,
-            backgroundColor: pressed ? theme.backgroundSelected : 'transparent',
-          },
+          { borderColor: theme.backgroundSelected },
+          glowEdge(state),
         ]}
       >
         <Text style={[styles.value, { color: theme.text }]}>

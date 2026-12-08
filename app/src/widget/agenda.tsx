@@ -52,7 +52,7 @@ type Palette = Record<ThemeColor, string>;
 /** The rule under each day heading — the widget's only divider. Fixed rather
  *  than a palette token so it matches the app grid's lines, which land on the
  *  same value for the same reason: a mid grey reads on either scheme. */
-const DIVIDER = '#60646C';
+const DIVIDER = Colors.dark.ruleStrong;
 
 /** Theme colors are plain strings; widget ColorProp wants a hex template type. */
 const hex = (c: string) => c as `#${string}`;

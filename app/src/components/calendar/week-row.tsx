@@ -217,7 +217,7 @@ function bannerTitleLines(summary: string, widthPx: number): number {
 // exactly its stated color whatever sits behind it. A neighbouring month's
 // days are shaded; every other day, weekend included, is left to the
 // screen's background (today's is filled, see TodayMark).
-const OTHER_MONTH_FILL = '#2E3135';
+const OTHER_MONTH_FILL = Colors.dark.backgroundSelected;
 
 /** How long a neighbouring month's shading takes to settle in or out. */
 const DIM_MS = Motion.normal;
@@ -272,7 +272,7 @@ const monthOrdOf = (d: Date) => d.getFullYear() * 12 + d.getMonth();
 // today and out-of-month cells; together they cover whole pixels in one flat
 // color. One value serves both schemes: a mid grey reads against either
 // background, so there is nothing left for the scheme to decide.
-export const GRID_RULE = '#60646C';
+export const GRID_RULE = Colors.dark.ruleStrong;
 
 /** Declared per row rather than on the list, because only the rows a month
  *  starts in are snap positions — that is what makes the browser page by

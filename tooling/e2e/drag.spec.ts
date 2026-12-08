@@ -255,9 +255,9 @@ test("drag: move, undo, click, own day, repeating, discover", async ({
   await expect(page.getByTestId("move-scope")).toHaveCount(0);
   expect(await onServer("drag-weekly")).not.toContain("RECURRENCE-ID");
 
-  // This event: that date alone moves, the rest stay.
+  // This date: that date alone moves, the rest stay.
   await dropWeekly();
-  await page.getByTestId("move-scope-confirm").click();
+  await page.getByTestId("move-scope-this").click();
   await expect(page.getByText("Saved to Drag")).toBeVisible({
     timeout: 30_000,
   });

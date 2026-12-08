@@ -117,9 +117,7 @@ function Header(
       fetchedAt={props.fetchedAt === undefined ? now : props.fetchedAt}
       onToday={noop}
       onPickMonth={() => openMonthPicker(anchor)}
-      onRefresh={noop}
       onAdd={() => openEditor({ event: null, defaultDay: TODAY })}
-      onShareMonth={noop}
       onSettings={noop}
       onSearch={openSearch}
       discover={

@@ -1,4 +1,4 @@
-import { useState, type ComponentType, type Ref } from 'react';
+import { type ComponentType, type Ref } from 'react';
 import {
   Platform,
   StyleSheet,
@@ -14,8 +14,7 @@ import { DayHeading } from '@/constants/heading';
 import { HEADER_GROUND } from '@/components/calendar/month-header';
 import { RecurrenceField } from '@/components/calendar/recurrence-field';
 import type { EventEditorController } from '@/components/calendar/use-event-editor';
-import type { EditScope } from '@/data/events';
-import { ChipRow } from '@/components/fields/chip-row';
+import { WhichDates } from '@/components/calendar/which-dates';
 import { DateField } from '@/components/fields/date-field';
 import { FieldStack } from '@/components/fields/field-stack';
 import { TextField } from '@/components/fields/text-field';
@@ -27,7 +26,6 @@ import {
   MapPinIcon,
   NotesIcon,
   PencilIcon,
-  RepeatIcon,
 } from '@/components/icons';
 import {
   DashedLine,
@@ -38,7 +36,7 @@ import {
 import { ThemedText } from '@/components/themed-text';
 import {
   AccentColor,
-  DangerColor,
+  Colors,
   FontFamilyBold,
   Spacing,
 } from '@/constants/theme';
@@ -58,7 +56,7 @@ export type { EditorResult } from '@/components/calendar/use-event-editor';
 
 /** The header's measurements — the month header's bar, scaled to a sheet. */
 const Bar = {
-  paddingHorizontal: Spacing.four - Spacing.one,
+  paddingHorizontal: Spacing.three,
   paddingTop: Spacing.two,
   paddingBottom: Spacing.three - Spacing.one,
   // The day's heading, shared with the day list's title.
@@ -439,10 +437,18 @@ export function EventEditorActions({
       ) : editor.discardAsk ? (
         <DiscardChoice onKeep={editor.keepEditing} onDiscard={onClose} />
       ) : scopeAsk ? (
-        <ScopeChoice
-          ask={scopeAsk}
+        <WhichDates
+          question={
+            scopeAsk.action === 'delete'
+              ? 'Delete which dates?'
+              : 'Save to which dates?'
+          }
+          scopes={scopeAsk.scopes}
+          danger={scopeAsk.action === 'delete'}
+          note={scopeAsk.note}
           onChoose={editor.chooseScope}
-          onCancel={editor.cancelScope}
+          onBack={editor.cancelScope}
+          testID="editor-scope"
         />
       ) : (
         <View style={styles.actionRow}>
@@ -496,6 +502,7 @@ function DiscardChoice({
         <View style={styles.actionsRight}>
           <SettingsButton
             label="Discard"
+            variant="danger"
             onPress={onDiscard}
             testID="editor-discard"
           />
@@ -511,106 +518,9 @@ function DiscardChoice({
   );
 }
 
-/** The occurrences a scope reaches, as five in a row with the one being
- *  edited in the middle: earlier ones, this one, later ones. */
-const SCOPE_REACH: Record<EditScope, readonly boolean[]> = {
-  this: [false, false, true, false, false],
-  following: [false, false, true, true, true],
-  all: [true, true, true, true, true],
-};
-
-/**
- * "Which occurrences?" for a repeating event's Save or Delete, in place of
- * the action row — the question and its answers where the button was just
- * pressed, rather than a dialog over the form. Pick, then confirm: the
- * choice is a chip row like the form's others, a strip of squares shows
- * which occurrences it reaches, and the one action keeps the Cancel/Save
- * row's shape, so a stray tap on an answer never deletes anything.
- */
-function ScopeChoice({
-  ask,
-  onChoose,
-  onCancel,
-}: {
-  ask: NonNullable<EventEditorController['scopeAsk']>;
-  onChoose: (scope: EditScope) => void;
-  onCancel: () => void;
-}) {
-  const theme = useTheme();
-  const deleting = ask.action === 'delete';
-  // The narrowest reach on offer, so the default is the least that can go.
-  const [scope, setScope] = useState<EditScope>(ask.scopes[0]);
-  const tint = deleting ? DangerColor : AccentColor;
-  const options = (
-    [
-      { value: 'this', label: 'This event' },
-      { value: 'following', label: 'This and following' },
-      { value: 'all', label: 'All events' },
-    ] as const
-  )
-    .filter((option) => ask.scopes.includes(option.value))
-    .map((option) => ({ ...option, color: tint, noMark: true }));
-  return (
-    <View style={styles.scope}>
-      <SettingsMessage icon={RepeatIcon}>
-        {deleting
-          ? 'This is a repeating event. Delete:'
-          : 'This is a repeating event. Save the changes to:'}
-      </SettingsMessage>
-      <ChipRow
-        options={options}
-        value={scope}
-        onChange={setScope}
-        testID="editor-scope"
-      />
-      {ask.note && (
-        <SettingsMessage testID="editor-scope-note">{ask.note}</SettingsMessage>
-      )}
-      <View style={styles.actionRow}>
-        <View
-          style={styles.scopeReach}
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-        >
-          {SCOPE_REACH[scope].map((reached, i) => (
-            <View
-              key={i}
-              style={[
-                styles.scopeMark,
-                reached
-                  ? { backgroundColor: tint, borderColor: tint }
-                  : { borderColor: theme.textSecondary },
-              ]}
-            />
-          ))}
-          <ThemedText
-            type="small"
-            style={[styles.scopeMore, { color: theme.textSecondary }]}
-          >
-            …
-          </ThemedText>
-        </View>
-        <View style={styles.actionsRight}>
-          <SettingsButton
-            label="Back"
-            onPress={onCancel}
-            testID="editor-scope-cancel"
-          />
-          <SettingsButton
-            label={deleting ? 'Delete' : 'Save'}
-            variant={deleting ? 'filledDanger' : 'filled'}
-            onPress={() => onChoose(scope)}
-            testID="editor-scope-confirm"
-          />
-        </View>
-      </View>
-    </View>
-  );
-}
-
 /** The rule above the action bar — the grid's and the widget's divider grey,
  *  which reads on either scheme. */
-const DIVIDER = '#60646C';
+const DIVIDER = Colors.dark.ruleStrong;
 
 const styles = StyleSheet.create({
   header: {
@@ -711,20 +621,6 @@ const styles = StyleSheet.create({
   },
   scope: {
     gap: Spacing.two,
-  },
-  scopeReach: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.one,
-  },
-  scopeMark: {
-    width: 8,
-    height: 8,
-    borderWidth: 1,
-  },
-  scopeMore: {
-    fontSize: 11,
-    lineHeight: 12,
   },
   actionRow: {
     flexDirection: 'row',

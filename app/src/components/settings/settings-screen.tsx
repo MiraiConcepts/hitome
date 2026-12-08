@@ -24,14 +24,9 @@ import { SettingsHeader } from '@/components/settings/settings-parts';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MESSAGE_SAMPLES } from '@/constants/messages';
-import {
-  AccentColor,
-  FontFamilyBold,
-  OnAccentColor,
-  Spacing,
-} from '@/constants/theme';
+import { AccentColor, FontFamilyBold, Spacing } from '@/constants/theme';
 import { useEscapeKey } from '@/hooks/use-escape-key';
-import { useTheme } from '@/hooks/use-theme';
+import { chosenLook, rowInk, type PressState } from '@/utils/feedback';
 
 type SectionKey =
   | 'account'
@@ -47,7 +42,6 @@ type SectionKey =
  */
 export function SettingsScreen() {
   const insets = useSafeAreaInsets();
-  const theme = useTheme();
   // A wide window gets a side menu and one section at a time, so nothing has
   // to scroll out of sight; a phone keeps the column.
   const sideMenu = useWindowDimensions().width >= SIDE_MENU_MIN_WIDTH;
@@ -113,29 +107,21 @@ export function SettingsScreen() {
                     aria-selected={selected}
                     onPress={() => setSection(key)}
                     testID={`settings-menu-${key}`}
-                    style={({
-                      pressed,
-                      hovered,
-                    }: {
-                      pressed: boolean;
-                      hovered?: boolean;
-                    }) => [
+                    style={[
                       styles.menuItem,
-                      (pressed || hovered) &&
-                        !selected && {
-                          backgroundColor: theme.backgroundSelected,
-                        },
-                      selected && styles.menuItemSelected,
+                      selected && chosenLook(AccentColor),
                     ]}
                   >
-                    <ThemedText
-                      style={[
-                        styles.menuLabel,
-                        selected && styles.menuLabelSelected,
-                      ]}
-                    >
-                      {label}
-                    </ThemedText>
+                    {(state: PressState) => (
+                      <ThemedText
+                        style={[
+                          styles.menuLabel,
+                          selected ? styles.menuLabelSelected : rowInk(state),
+                        ]}
+                      >
+                        {label}
+                      </ThemedText>
+                    )}
                   </Pressable>
                 );
               })}
@@ -224,11 +210,10 @@ const styles = StyleSheet.create({
     gap: Spacing.one,
   },
   menuItem: {
+    borderWidth: 1,
+    borderColor: 'transparent',
     paddingVertical: Spacing.two + Spacing.one,
     paddingHorizontal: Spacing.three,
-  },
-  menuItemSelected: {
-    backgroundColor: AccentColor,
   },
   menuLabel: {
     fontFamily: FontFamilyBold,
@@ -236,7 +221,7 @@ const styles = StyleSheet.create({
     lineHeight: 22,
   },
   menuLabelSelected: {
-    color: OnAccentColor,
+    color: AccentColor,
   },
   panelScroll: {
     flex: 1,

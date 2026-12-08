@@ -17,6 +17,7 @@ import Animated, {
 import Svg, { Line } from 'react-native-svg';
 
 import { DayHeading } from '@/constants/heading';
+import { IconSize } from '@/constants/icon-size';
 import { Motion } from '@/constants/motion';
 import { HEADER_GROUND } from '@/components/calendar/month-header';
 import {
@@ -26,6 +27,8 @@ import {
   InfoCircleIcon,
   type IconProps,
 } from '@/components/icons';
+import { FieldLabel } from '@/components/fields/field-label';
+import { ICON_BUTTON_PADDING, IconButton } from '@/components/icon-button';
 import { Spinner } from '@/components/spinner';
 import { ThemedText } from '@/components/themed-text';
 import {
@@ -36,6 +39,8 @@ import {
   Spacing,
 } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { glow, glowEdge, type PressState } from '@/utils/feedback';
+import { mixHex } from '@/utils/color';
 
 /**
  * The settings screen's furniture. Deliberately the same pieces the event
@@ -51,8 +56,6 @@ const Bar = {
   paddingVertical: Spacing.four,
   titleSize: 28,
   titleLineRatio: 1.3,
-  iconSize: 24,
-  iconPadding: 6,
 } as const;
 
 /** Buttons and the connection fields share one height, so a button never
@@ -70,7 +73,7 @@ export const Card = {
   accentBar: 3,
   dotted: 2,
   padV: 10,
-  padH: 13,
+  padH: Spacing.three,
   titleSize: 17,
   /** Share of the row the label column takes. */
   labelColumn: '34%',
@@ -87,16 +90,13 @@ type HeaderProps = {
 export function SettingsHeader({ title, onBack }: HeaderProps) {
   return (
     <View style={styles.header}>
-      <Pressable
+      <IconButton
+        icon={ChevronLeftIcon}
+        label="Back"
         onPress={onBack}
-        hitSlop={8}
-        style={styles.iconButton}
-        accessibilityRole="button"
-        accessibilityLabel="Back"
+        style={styles.back}
         testID="settings-back"
-      >
-        <ChevronLeftIcon size={Bar.iconSize} color={AccentColor} />
-      </Pressable>
+      />
       <ThemedText style={styles.title}>{title}</ThemedText>
     </View>
   );
@@ -277,8 +277,9 @@ export function SettingsValue({
 }: {
   /** Text, or something of your own (the day list's mark and time). */
   label: ReactNode;
-  /** Text, or a control (SettingsToggle) in place of it. */
-  value: ReactNode;
+  /** Text, or a control (SettingsToggle) in place of it; from a function,
+   *  one that shows the row's own hover and press. */
+  value: ReactNode | ((state: PressState) => ReactNode);
   testID?: string;
   /** The label column's share of the row, where the card's own is too wide
    *  or too narrow for what it holds. */
@@ -305,12 +306,8 @@ export function SettingsValue({
    *  list's share and delete sit side by side). */
   trailingWidth?: number;
 }) {
-  const theme = useTheme();
-  // Lit while hovered or pressed, on the value cell alone: the time column,
-  // the rules and the delete beside it keep their ground.
   const [hovered, setHovered] = useState(false);
   const [pressed, setPressed] = useState(false);
-  const lit = hovered || pressed;
   return (
     <View testID={testID}>
       <DashedLine />
@@ -325,9 +322,7 @@ export function SettingsValue({
           ]}
         >
           {typeof label === 'string' ? (
-            <ThemedText type="small" themeColor="textSecondary">
-              {label}
-            </ThemedText>
+            <FieldLabel style={styles.valueLabel}>{label}</FieldLabel>
           ) : (
             label
           )}
@@ -355,7 +350,6 @@ export function SettingsValue({
               : null,
             centerValue ? styles.valueCentered : null,
             onPress && Platform.OS === 'web' ? styles.passThrough : null,
-            lit && { backgroundColor: theme.backgroundSelected },
           ]}
         >
           {typeof value === 'string' ? (
@@ -365,6 +359,8 @@ export function SettingsValue({
             >
               {value}
             </ThemedText>
+          ) : typeof value === 'function' ? (
+            value({ pressed, hovered })
           ) : (
             value
           )}
@@ -406,7 +402,7 @@ export function SettingsBusy({
   const theme = useTheme();
   return (
     <View style={styles.busyRow} testID={testID}>
-      <Spinner color={theme.textSecondary} size={14} />
+      <Spinner color={theme.textSecondary} size={IconSize.text} />
       <ThemedText type="small" themeColor="textSecondary">
         {label}
       </ThemedText>
@@ -467,29 +463,33 @@ export function SettingsToggle({
       aria-checked={on}
       aria-disabled={disabled}
       accessibilityLabel={name ?? label}
-      style={({ pressed }) => [
-        styles.toggleRow,
-        (pressed || disabled) && styles.togglePressed,
-      ]}
+      style={[styles.toggleRow, disabled && styles.disabled]}
       testID={testID}
     >
-      <View
-        style={[
-          styles.toggleTrack,
-          on
-            ? { backgroundColor: AccentColor, borderColor: AccentColor }
-            : { borderColor: theme.placeholder },
-        ]}
-      >
-        <Animated.View
-          style={[
-            styles.toggleKnob,
-            { backgroundColor: on ? OnAccentColor : theme.placeholder },
-            knob,
-          ]}
-        />
-      </View>
-      <ThemedText type="small">{label}</ThemedText>
+      {(state: PressState) => (
+        <>
+          <View
+            style={[
+              styles.toggleTrack,
+              on
+                ? [
+                    { backgroundColor: glow(AccentColor, state) },
+                    styles.toggleOn,
+                  ]
+                : [{ borderColor: theme.placeholder }, glowEdge(state)],
+            ]}
+          >
+            <Animated.View
+              style={[
+                styles.toggleKnob,
+                { backgroundColor: on ? OnAccentColor : theme.placeholder },
+                knob,
+              ]}
+            />
+          </View>
+          <ThemedText type="small">{label}</ThemedText>
+        </>
+      )}
     </Pressable>
   );
 }
@@ -497,7 +497,7 @@ export function SettingsToggle({
 /**
  * A full-width row of the card, for anything that is not a label/value
  * pair: a form, a line of status, a row of buttons — or, given `onPress`, a
- * choice in a list (the Calendars card), which lights up while pressed.
+ * choice in a list (the Calendars card), whose name lights up.
  */
 export function SettingsBlock({
   children,
@@ -505,13 +505,13 @@ export function SettingsBlock({
   selected,
   testID,
 }: {
-  children: ReactNode;
+  /** From a function, what shows the row's own hover and press. */
+  children: ReactNode | ((state: PressState) => ReactNode);
   onPress?: () => void;
   /** With `onPress`: the row is one of a set of radio choices. */
   selected?: boolean;
   testID?: string;
 }) {
-  const theme = useTheme();
   return (
     <View>
       <DashedLine />
@@ -520,17 +520,18 @@ export function SettingsBlock({
           onPress={onPress}
           accessibilityRole="radio"
           aria-checked={Boolean(selected)}
-          style={({ pressed }) => [
-            styles.block,
-            pressed && { backgroundColor: theme.backgroundSelected },
-          ]}
+          style={styles.block}
           testID={testID}
         >
-          {children}
+          {typeof children === 'function'
+            ? (state: PressState) => <>{children(state)}</>
+            : children}
         </Pressable>
       ) : (
         <View style={styles.block} testID={testID}>
-          {children}
+          {typeof children === 'function'
+            ? children({ pressed: false })
+            : children}
         </View>
       )}
     </View>
@@ -543,7 +544,7 @@ export function SettingsBlock({
 const Message = {
   size: 14,
   lineHeight: 20,
-  icon: 16,
+  icon: IconSize.text,
   glyphNudge: 1,
 } as const;
 
@@ -626,12 +627,23 @@ export function SettingsOutcomeLine({
   );
 }
 
+/** The web's: the lift's quick spring. */
+const LIFT_MOTION =
+  Platform.OS === 'web'
+    ? ({
+        transitionProperty: 'transform, box-shadow',
+        transitionDuration: `${Motion.quick}ms`,
+        transitionTimingFunction: 'cubic-bezier(.3, 1.8, .5, 1)',
+      } as object)
+    : null;
+
 type ButtonProps = {
   label: string;
   onPress: () => void;
   disabled?: boolean;
-  /** 'filled' is the section's primary action; 'danger' is destructive, and
-   *  'filledDanger' is a destructive one that is the primary action. */
+  /** 'text', the default, is outlined: Cancel, Back. 'filled' goes forward,
+   *  at most one to a card. 'danger' is outlined in red: it loses something.
+   *  'filledDanger' is a delete's last confirmation. */
   variant?: 'text' | 'filled' | 'danger' | 'filledDanger';
   /** The action is running: a spinner replaces the label, the button keeps
    *  its size, and presses are ignored until it finishes. */
@@ -652,7 +664,6 @@ export function SettingsButton({
   cooldown = null,
   testID,
 }: ButtonProps) {
-  const theme = useTheme();
   const filled = variant === 'filled' || variant === 'filledDanger';
   const fill = useSharedValue(1);
   const started = cooldown?.started;
@@ -671,6 +682,10 @@ export function SettingsButton({
   const fillStyle = useAnimatedStyle(() => ({
     width: `${fill.value * 100}%`,
   }));
+  const edge =
+    variant === 'danger' || variant === 'filledDanger'
+      ? DangerColor
+      : AccentColor;
   const inkStyle = filled
     ? styles.filledLabel
     : variant === 'danger'
@@ -689,39 +704,53 @@ export function SettingsButton({
       // button's own accent; this asks global.css for the label's ink instead.
       {...(filled ? { dataSet: { focusRing: 'ink' } } : null)}
       hitSlop={8}
-      style={({ pressed }) => [
-        filled ? styles.filledButton : styles.textButton,
-        variant === 'filledDanger' && styles.filledDangerButton,
-        variant === 'text' && styles.outlinedButton,
-        filled && cooling && styles.filledButtonCooling,
-        pressed &&
-          (filled
-            ? styles.filledButtonPressed
-            : { backgroundColor: theme.backgroundSelected }),
-        disabled && styles.disabled,
-      ]}
       testID={testID}
     >
-      {filled && cooling && (
-        <Animated.View
-          pointerEvents="none"
-          style={[styles.cooldownFill, fillStyle]}
-        />
-      )}
-      {/* The label stays laid out while busy or cooling, only hidden, so
+      {({ pressed, hovered }: PressState) => {
+        const live = !busy && !cooling && !disabled;
+        // The box lifts, not the Pressable: lifted itself, it would leave a
+        // mouse at its edge and drop straight back, over and over.
+        return (
+          <View
+            style={[
+              styles.button,
+              LIFT_MOTION,
+              { borderColor: edge },
+              filled && { backgroundColor: edge },
+              live &&
+                hovered &&
+                !pressed && [
+                  styles.lifted,
+                  { boxShadow: `4px 4px 0px ${mixHex(edge, '#000000', 0.55)}` },
+                ],
+              live && pressed && styles.pushed,
+              filled && cooling && styles.filledButtonCooling,
+              disabled && styles.disabled,
+            ]}
+          >
+            {filled && cooling && (
+              <Animated.View
+                pointerEvents="none"
+                style={[styles.cooldownFill, fillStyle]}
+              />
+            )}
+            {/* The label stays laid out while busy or cooling, only hidden, so
           the button holds the width it had — the spinner sits over the same
           box, and through a cooldown turns over the climbing fill. */}
-      <ThemedText
-        type="smallBold"
-        style={[inkStyle, (busy || cooling) && styles.hidden]}
-      >
-        {label}
-      </ThemedText>
-      {(busy || cooling) && (
-        <View style={styles.spinnerSlot} pointerEvents="none">
-          <Spinner color={inkStyle.color} />
-        </View>
-      )}
+            <ThemedText
+              type="smallBold"
+              style={[inkStyle, (busy || cooling) && styles.hidden]}
+            >
+              {label}
+            </ThemedText>
+            {(busy || cooling) && (
+              <View style={styles.spinnerSlot} pointerEvents="none">
+                <Spinner color={inkStyle.color} />
+              </View>
+            )}
+          </View>
+        );
+      }}
     </Pressable>
   );
 }
@@ -753,10 +782,9 @@ const styles = StyleSheet.create({
     fontSize: Bar.titleSize,
     lineHeight: Math.round(Bar.titleSize * Bar.titleLineRatio),
   },
-  iconButton: {
-    padding: Bar.iconPadding,
+  back: {
     // Pulls the glyph back level with the title's own left edge.
-    marginLeft: -Bar.iconPadding,
+    marginLeft: -ICON_BUTTON_PADDING,
   },
   card: {
     position: 'relative',
@@ -798,8 +826,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.two,
   },
-  togglePressed: {
-    opacity: 0.6,
+  toggleOn: {
+    borderColor: AccentColor,
   },
   toggleTrack: {
     width: Toggle.width,
@@ -839,6 +867,10 @@ const styles = StyleSheet.create({
     width: Card.labelColumn,
     paddingVertical: Card.padV,
     paddingHorizontal: Card.padH,
+  },
+  // On the value's line, whose type is larger.
+  valueLabel: {
+    lineHeight: 20,
   },
   valueCentered: {
     justifyContent: 'center',
@@ -884,35 +916,29 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: Spacing.one + Spacing.half,
   },
-  textButton: {
+  // Square, and the same box whether filled or outlined, so a pair of them
+  // lines up.
+  button: {
     minHeight: CONTROL_HEIGHT,
     justifyContent: 'center',
-    paddingHorizontal: Spacing.three,
-  },
-  // The secondary action: drawn as a square amber outline, so it reads as a
-  // button beside the filled one rather than as a link. Same padding as the
-  // filled button, so a pair of them lines up.
-  outlinedButton: {
     borderWidth: 1,
-    borderColor: AccentColor,
     paddingHorizontal: Spacing.four - Spacing.half - 1,
   },
-  filledButton: {
-    minHeight: CONTROL_HEIGHT,
-    justifyContent: 'center',
-    backgroundColor: AccentColor,
-    paddingHorizontal: Spacing.four - Spacing.half,
+  // Under the mouse it lifts off a hard shadow, as the cards have; pressed,
+  // it is pushed flat.
+  lifted: {
+    transform: [{ translateX: -4 }, { translateY: -4 }],
   },
-  filledDangerButton: {
-    backgroundColor: DangerColor,
-  },
-  filledButtonPressed: {
-    opacity: 0.85,
+  pushed: {
+    // A finger covers the push, so a phone dims it too.
+    ...(Platform.OS === 'web' ? null : { opacity: 0.7 }),
+    transform: [{ translateX: 2 }, { translateY: 2 }],
   },
   // Emptied to a faint accent the fill climbs back over; the black label
   // reads on both.
   filledButtonCooling: {
     backgroundColor: 'rgba(255, 189, 79, 0.35)',
+    borderColor: 'transparent',
   },
   cooldownFill: {
     position: 'absolute',

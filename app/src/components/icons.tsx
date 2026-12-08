@@ -43,6 +43,14 @@ import {
   WifiOffOutlineBody,
   SearchOutlineBody,
   XOutlineBody,
+  AddBoxBody,
+  AddPlusBody,
+  CalendarPageBody,
+  CalendarRingsBody,
+  ShareArrowBody,
+  ShareTrayBody,
+  TelescopeLegsBody,
+  TelescopeTubeBody,
 } from '@/constants/icon-paths';
 
 export type IconProps = { size?: number; color: string };
@@ -203,4 +211,37 @@ export function SearchIcon({ size = 24, color }: IconProps) {
 
 export function XIcon({ size = 24, color }: IconProps) {
   return <SvgXml xml={svg(XOutlineBody, size, color)} />;
+}
+
+// The parts of the icons that move in part (MovingIcon).
+export function AddBoxIcon({ size = 24, color }: IconProps) {
+  return <SvgXml xml={svg(AddBoxBody, size, color)} />;
+}
+
+export function AddPlusIcon({ size = 24, color }: IconProps) {
+  return <SvgXml xml={svg(AddPlusBody, size, color)} />;
+}
+
+export function TelescopeLegsIcon({ size = 24, color }: IconProps) {
+  return <SvgXml xml={svg(TelescopeLegsBody, size, color)} />;
+}
+
+export function TelescopeTubeIcon({ size = 24, color }: IconProps) {
+  return <SvgXml xml={svg(TelescopeTubeBody, size, color)} />;
+}
+
+export function ShareTrayIcon({ size = 24, color }: IconProps) {
+  return <SvgXml xml={svg(ShareTrayBody, size, color)} />;
+}
+
+export function ShareArrowIcon({ size = 24, color }: IconProps) {
+  return <SvgXml xml={svg(ShareArrowBody, size, color)} />;
+}
+
+export function CalendarRingsIcon({ size = 24, color }: IconProps) {
+  return <SvgXml xml={svg(CalendarRingsBody, size, color)} />;
+}
+
+export function CalendarPageIcon({ size = 24, color }: IconProps) {
+  return <SvgXml xml={svg(CalendarPageBody, size, color)} />;
 }

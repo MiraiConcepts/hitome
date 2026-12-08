@@ -15,6 +15,8 @@ import {
 } from '@/components/settings/settings-parts';
 import { ThemedText } from '@/components/themed-text';
 import { AccentColor, Spacing } from '@/constants/theme';
+import { IconSize } from '@/constants/icon-size';
+import { glow, type PressState } from '@/utils/feedback';
 
 const REPO = 'https://github.com/MiraiConcepts/hitome';
 
@@ -70,13 +72,20 @@ export function AboutSection() {
             onPress={() => Linking.openURL(url).catch(() => {})}
             accessibilityRole="link"
             hitSlop={6}
-            style={({ pressed }) => [styles.link, pressed && styles.pressed]}
+            style={styles.link}
             testID={`settings-link-${label}`}
           >
-            <Icon size={16} color={AccentColor} />
-            <ThemedText type="small" style={styles.linkLabel}>
-              {label}
-            </ThemedText>
+            {(state: PressState) => {
+              const ink = glow(AccentColor, state);
+              return (
+                <>
+                  <Icon size={IconSize.text} color={ink} />
+                  <ThemedText type="small" style={{ color: ink }}>
+                    {label}
+                  </ThemedText>
+                </>
+              );
+            }}
           </Pressable>
         ))}
       </SettingsBlock>
@@ -89,11 +98,5 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
-  },
-  linkLabel: {
-    color: AccentColor,
-  },
-  pressed: {
-    opacity: 0.6,
   },
 });

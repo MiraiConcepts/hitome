@@ -250,7 +250,7 @@ export function NotificationsSection({
       )}
 
       <SettingsBlock>
-        <FieldStack label="Default alert for new events" icon={BellIcon}>
+        <FieldStack label="Default reminder for new events" icon={BellIcon}>
           <ChipRow
             options={TIMED_PRESETS}
             value={defaultAlert === null ? 'none' : String(defaultAlert)}

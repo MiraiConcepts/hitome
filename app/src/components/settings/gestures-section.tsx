@@ -49,22 +49,9 @@ const QUESTIONS: {
       { value: 'day', label: 'Open the day' },
     ],
   },
-  monthTap: {
-    label: 'When you tap the month',
-    icon: CalendarIcon,
-    options: [
-      { value: 'today', label: 'Jump to today' },
-      { value: 'picker', label: 'Choose a month' },
-    ],
-  },
 };
 
-const ORDER: (keyof Gestures)[] = [
-  'emptyDayTap',
-  'eventTap',
-  'dayHold',
-  'monthTap',
-];
+const ORDER: (keyof Gestures)[] = ['emptyDayTap', 'eventTap', 'dayHold'];
 
 /** Settings › Gestures: what the month grid's taps and holds do, on this
  *  device (config/gestures.ts). */
@@ -77,9 +64,8 @@ export function GesturesSection() {
       ))}
       <SettingsBlock>
         <SettingsMessage>
-          Holding the month does whichever one a tap does not. Discover mode
-          keeps its own: a tap opens the day, a hold opens the event&apos;s
-          page.
+          Discover mode keeps its own: a tap opens the day, a hold opens the
+          event&apos;s page.
         </SettingsMessage>
       </SettingsBlock>
     </SettingsSection>

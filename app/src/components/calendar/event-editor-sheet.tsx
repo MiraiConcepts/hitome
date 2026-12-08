@@ -351,12 +351,13 @@ export function EventEditorSheet({ editor, onClose }: Props) {
       accessibilityLabel={editorName(editor)}
       onDismiss={() => {
         if (unmounted.current) return;
-        if (!closing.current && latest.current.dirty) {
+        const { dirty, busy } = latest.current;
+        if (!closing.current && (dirty || busy)) {
           // A drag that got all the way out before onAnimate could stop it:
           // the form is still here, so the sheet comes back up, asking.
           dismissing.current = false;
           sheetRef.current?.present();
-          latest.current.askDiscard();
+          if (!busy) latest.current.askDiscard();
           return;
         }
         onClose();
@@ -366,12 +367,14 @@ export function EventEditorSheet({ editor, onClose }: Props) {
       // instead. Closing on purpose (closing set) is let run.
       onAnimate={(_from, to) => {
         if (to !== -1 || closing.current) return;
-        if (!latest.current.dirty) {
+        const { dirty, busy } = latest.current;
+        if (!dirty && !busy) {
           dismissing.current = true;
           return;
         }
         sheetRef.current?.snapToIndex(0);
-        latest.current.askDiscard();
+        // Mid-write it only springs back: there is nothing to ask.
+        if (!busy) latest.current.askDiscard();
       }}
       // A new event starts in the title — once the sheet has settled, so the
       // keyboard rises under a resting sheet rather than a moving one.

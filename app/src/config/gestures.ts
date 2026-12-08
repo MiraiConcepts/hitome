@@ -16,15 +16,12 @@ export type Gestures = {
   eventTap: 'open' | 'day';
   /** A hold on a day, over its events too. */
   dayHold: 'create' | 'day';
-  /** A tap on the month name; a hold does the other one. */
-  monthTap: 'today' | 'picker';
 };
 
 export const DEFAULT_GESTURES: Gestures = {
   emptyDayTap: 'create',
   eventTap: 'open',
   dayHold: 'create',
-  monthTap: 'today',
 };
 
 const KEY = 'gestures';
@@ -33,7 +30,6 @@ const CHOICES: { [K in keyof Gestures]: readonly Gestures[K][] } = {
   emptyDayTap: ['create', 'day', 'nothing'],
   eventTap: ['open', 'day'],
   dayHold: ['create', 'day'],
-  monthTap: ['today', 'picker'],
 };
 
 /** The stored choices, each one checked: an unknown or missing value falls
@@ -53,7 +49,6 @@ function read(): Gestures {
     emptyDayTap: pick('emptyDayTap'),
     eventTap: pick('eventTap'),
     dayHold: pick('dayHold'),
-    monthTap: pick('monthTap'),
   };
 }
 

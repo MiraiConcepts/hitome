@@ -90,7 +90,6 @@ async function retitle(
   await page.getByTestId("editor-save").click();
   if (scope) {
     await page.getByTestId(`editor-scope-${scope}`).click();
-    await page.getByTestId("editor-scope-confirm").click();
   }
   await expect(page.getByTestId("event-editor")).toHaveCount(0, {
     timeout: SHEET_CLOSE_MS,
@@ -107,7 +106,6 @@ async function remove(
   await page.getByTestId("editor-delete").click();
   if (scope) {
     await page.getByTestId(`editor-scope-${scope}`).click();
-    await page.getByTestId("editor-scope-confirm").click();
   }
   await expect(page.getByTestId("event-editor")).toHaveCount(0, {
     timeout: SHEET_CLOSE_MS,

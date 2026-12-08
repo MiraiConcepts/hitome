@@ -143,7 +143,7 @@ export function OverlaysSection() {
       <Specimen
         name="MonthPicker (real)"
         file="components/calendar/month-picker.tsx"
-        shows="What a hold on the month name opens: a year with arrows and its months (the shown month filled, today's outlined), and Today. Ends at 1900 and 2100. A month shows a toast here instead of scrolling."
+        shows="What the month name opens: a year with arrows and its months (the shown month filled, today's outlined), and Today. Ends at 1900 and 2100. A month shows a toast here instead of scrolling."
       >
         <Row gap={Spacing.two}>
           <Open label="Month picker" onPress={() => openMonthPicker()} />

@@ -52,7 +52,6 @@ export function ConnectionSection() {
           />
           <SettingsButton
             label="Log out"
-            variant="filled"
             busy={busy === 'here'}
             disabled={busy !== null}
             onPress={() => run(false)}

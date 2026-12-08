@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import {
-  Platform,
   Pressable,
   StyleSheet,
   View,
@@ -17,8 +16,6 @@ import Animated, {
 import {
   AddIcon,
   CalendarEventIcon,
-  PhotoShareIcon,
-  RefreshIcon,
   SearchIcon,
   SettingsIcon,
   TelescopeIcon,
@@ -38,6 +35,10 @@ import {
 } from '@/constants/theme';
 import { useIsWide } from '@/hooks/use-is-wide';
 import { agoLabel, longDayLabel } from '@/utils/date';
+import { IconButton } from '@/components/icon-button';
+import { MovingIcon } from '@/components/moving-icon';
+import { IconSize } from '@/constants/icon-size';
+import { glow, type PressState } from '@/utils/feedback';
 
 type Props = {
   /** e.g. "July 2026" — tracks the visible month while scrolling. */
@@ -47,7 +48,7 @@ type Props = {
   monthIndex: number;
   /** Sweep the loading bar along the top edge (initial fetch only). */
   loading: boolean;
-  /** A refresh asked for with the button is in flight: the loading bar runs. */
+  /** A refresh asked for (Try again) is in flight: the loading bar runs. */
   refreshing: boolean;
   /** Today's dateString — the header's second line when all is well. Passed
    *  in rather than read here so it cannot disagree with the grid's today. */
@@ -59,16 +60,11 @@ type Props = {
   authFailed: boolean;
   /** When the server last answered; null until the first landed fetch. */
   fetchedAt: Date | null;
+  /** A tap on the date line. */
   onToday: () => void;
-  /** A hold on the month name: the month picker, for a far month. */
+  /** A tap on the month name: the month picker, for a far month. */
   onPickMonth: () => void;
-  /** Settings › Gestures swapped the two: a tap picks a month, a hold goes
-   *  to today. */
-  tapPicksMonth?: boolean;
-  onRefresh: () => void;
   onAdd: () => void;
-  /** The month as a picture: copied on the web, shared on Android. */
-  onShareMonth: () => void;
   onSettings: () => void;
   /** Search every calendar (the magnifier, first in the row). */
   onSearch: () => void;
@@ -97,8 +93,6 @@ const Bar = {
   /** Today's date under the title: read at a glance (14 read small). */
   subtitleSize: 18,
   labelGap: 4,
-  iconSize: 24,
-  iconPadding: 6,
   iconGap: 6,
 } as const;
 
@@ -123,13 +117,21 @@ const LABEL_FADE_IN_MS = Motion.normal;
 /** How far the label drifts while fading (px). */
 const LABEL_SHIFT_PX = 10;
 
+/** Room to press round the month and the date: the gap between them is
+ *  shared, so neither takes the other's taps. */
+const LABEL_SLOP = { top: 8, left: 8, right: 8, bottom: Bar.labelGap / 2 };
+const DATE_SLOP = { top: Bar.labelGap / 2, left: 8, right: 8, bottom: 12 };
+
+/** How far the month's highlighter reaches past its letters. */
+const SWEEP_PADDING = 6;
+
 /** The freshness line when the server cannot be reached. Softer than
  *  DangerColor on purpose: a warning that the calendar may be out of date,
  *  not a failure, and light enough to read on the header's black ground. */
 const OFFLINE_COLOR = '#F09595';
 
-/** Header bar above the month grid: the label (tap → today, hold → the month
- *  picker) and refresh. */
+/** Header bar above the month grid: the month (tap → the month picker), the
+ *  date (tap → today) and the app's buttons. */
 export function MonthHeader({
   label,
   monthIndex,
@@ -141,10 +143,7 @@ export function MonthHeader({
   fetchedAt,
   onToday,
   onPickMonth,
-  tapPicksMonth = false,
-  onRefresh,
   onAdd,
-  onShareMonth,
   onSettings,
   onSearch,
   discover,
@@ -202,47 +201,54 @@ export function MonthHeader({
   const inDiscover = discover?.open ?? false;
   const { ground, inkOn } = useDiscoverFade(inDiscover);
   const ink = inkOn ? OnAccentColor : AccentColor;
+  const dateLine = !offline
+    ? longDayLabel(today)
+    : authFailed
+      ? 'Login rejected · open Settings'
+      : fetchedAt
+        ? `Offline · Updated ${agoLabel(fetchedAt, new Date())}`
+        : // Nothing has ever landed, so there is no age to report.
+          'Offline';
   return (
     <View
       style={[styles.header, wide && styles.headerWide]}
-      // The phone has no refresh button: a pull down from here refreshes
-      // instead. The web keeps the button; nobody pulls with a mouse.
+      // The phone: a pull down from here refreshes. The web refreshes by
+      // itself (on a timer, and on coming back to the tab).
       {...pullHandlers}
     >
       <DiscoverGround style={ground} />
       {/* Progress along the very top of the screen: the first fetch, and a
-          refresh asked for with the button (the icon itself stays still).
+          refresh asked for (Try again).
           A pull shows the spinner above instead. */}
       <LoadingBar visible={loading || refreshing} color={ink} />
       <View style={styles.labelColumn}>
         <View style={styles.labelWrap}>
           <Pressable
-            testID="calendar-today"
-            onPress={tapPicksMonth ? onPickMonth : onToday}
-            onLongPress={tapPicksMonth ? onToday : onPickMonth}
-            hitSlop={8}
-            // A button, named with the month it shows: "Go to today" alone
-            // hid which month a screen reader was on. TalkBack offers the
-            // hold as its own action.
+            testID="calendar-pick-month"
+            onPress={onPickMonth}
+            hitSlop={LABEL_SLOP}
+            // A button, named with the month it shows: "Pick a month" alone
+            // hid which month a screen reader was on.
             accessibilityRole="button"
-            accessibilityLabel={
-              tapPicksMonth
-                ? `${shown.label}, pick a month`
-                : `${shown.label}, go to today`
-            }
-            accessibilityHint={
-              tapPicksMonth ? 'Hold to go to today' : 'Hold to pick a month'
-            }
+            accessibilityLabel={`${shown.label}, pick a month`}
           >
-            <Animated.View style={labelStyle}>
-              <ThemedText
-                type="subtitle"
-                testID="calendar-header-label"
-                style={[styles.label, { color: ink }]}
-              >
-                {shown.label}
-              </ThemedText>
-            </Animated.View>
+            {(state: PressState) => (
+              <Animated.View style={labelStyle}>
+                <ThemedText
+                  type="subtitle"
+                  testID="calendar-header-label"
+                  style={[styles.label, { color: ink }]}
+                >
+                  {shown.label}
+                </ThemedText>
+                <TitleSweep
+                  label={shown.label}
+                  ink={ink}
+                  onInk={inkOn ? AccentColor : OnAccentColor}
+                  {...state}
+                />
+              </Animated.View>
+            )}
           </Pressable>
         </View>
         {/* Today's date, which is worth reading from any month — it is what
@@ -251,104 +257,145 @@ export function MonthHeader({
             so that is the only time it appears, and it appears in red with the
             reason attached. Fixed height in both states, so nothing here can
             push the grid down when it changes. */}
-        <View style={styles.updatedRow}>
-          {!offline && (
-            // Marks the line as today's date rather than the visible month's.
-            <CalendarEventIcon size={Bar.subtitleSize} color={ink} />
+        <Pressable
+          testID="calendar-today"
+          onPress={onToday}
+          hitSlop={DATE_SLOP}
+          accessibilityRole="button"
+          accessibilityLabel={`${dateLine}, go to today`}
+          style={styles.updatedRow}
+        >
+          {(state: PressState) => (
+            <>
+              {!offline && (
+                // Marks the line as today's date rather than the visible
+                // month's.
+                <MovingIcon
+                  icon={CalendarEventIcon}
+                  size={IconSize.text}
+                  color={glow(ink, state)}
+                  {...state}
+                />
+              )}
+              <ThemedText
+                testID="calendar-updated"
+                style={[
+                  styles.updated,
+                  {
+                    color: glow(offline && !inkOn ? OFFLINE_COLOR : ink, state),
+                  },
+                ]}
+              >
+                {dateLine}
+              </ThemedText>
+            </>
           )}
-          <ThemedText
-            testID="calendar-updated"
-            style={[
-              styles.updated,
-              { color: ink },
-              offline && styles.updatedOffline,
-            ]}
-          >
-            {!offline
-              ? longDayLabel(today)
-              : authFailed
-                ? 'Login rejected · open Settings'
-                : fetchedAt
-                  ? `Offline · Updated ${agoLabel(fetchedAt, new Date())}`
-                  : // Nothing has ever landed, so there is no age to report.
-                    'Offline'}
-          </ThemedText>
-        </View>
+        </Pressable>
       </View>
       <View style={styles.controls}>
-        <Pressable
-          testID="calendar-search"
+        <IconButton
+          icon={SearchIcon}
+          label="Search"
           onPress={onSearch}
-          hitSlop={8}
-          style={styles.iconButton}
-          accessibilityRole="button"
-          accessibilityLabel="Search"
-        >
-          <SearchIcon size={Bar.iconSize} color={ink} />
-        </Pressable>
+          color={ink}
+          testID="calendar-search"
+        />
         {discover && (
-          <Pressable
-            testID="calendar-discover"
+          // No mark of its own when on: the bar turning orange is it.
+          <IconButton
+            icon={TelescopeIcon}
+            label="Discover"
             onPress={discover.onPress}
-            hitSlop={8}
-            style={styles.iconButton}
-            accessibilityRole="button"
+            color={ink}
             aria-pressed={discover.open}
-            accessibilityLabel="Discover"
-          >
-            {/* No mark of its own when on: the bar turning orange is it. */}
-            <TelescopeIcon size={Bar.iconSize} color={ink} />
-          </Pressable>
+            testID="calendar-discover"
+          />
         )}
-        <Pressable
-          testID="calendar-share-month"
-          onPress={onShareMonth}
-          hitSlop={8}
-          style={styles.iconButton}
-          accessibilityRole="button"
-          accessibilityLabel={
-            Platform.OS === 'web' ? 'Copy month as picture' : 'Share month'
-          }
-        >
-          <PhotoShareIcon size={Bar.iconSize} color={ink} />
-        </Pressable>
-        <Pressable
-          testID="calendar-add"
+        <IconButton
+          icon={AddIcon}
+          label="Add event"
           onPress={onAdd}
-          hitSlop={8}
-          style={styles.iconButton}
-          accessibilityRole="button"
-          accessibilityLabel="Add event"
-        >
-          <AddIcon size={Bar.iconSize} color={ink} />
-        </Pressable>
-        {Platform.OS === 'web' && (
-          <Pressable
-            onPress={onRefresh}
-            hitSlop={8}
-            style={styles.iconButton}
-            accessibilityRole="button"
-            accessibilityLabel="Refresh"
-          >
-            <RefreshIcon size={Bar.iconSize} color={ink} />
-          </Pressable>
-        )}
-        <Pressable
-          testID="calendar-settings"
+          color={ink}
+          testID="calendar-add"
+        />
+        <IconButton
+          icon={SettingsIcon}
+          label="Settings"
           onPress={onSettings}
-          hitSlop={8}
-          style={styles.iconButton}
-          accessibilityRole="button"
-          accessibilityLabel="Settings"
-        >
-          <SettingsIcon size={Bar.iconSize} color={ink} />
-        </Pressable>
+          color={ink}
+          testID="calendar-settings"
+        />
       </View>
     </View>
   );
 }
 
+/** The month's highlighter: under the mouse or the finger the ink colour
+ *  sweeps across it from the left, and the letters it reaches turn to the
+ *  ground's colour (a copy of the title, uncovered as it goes). */
+function TitleSweep({
+  label,
+  ink,
+  onInk,
+  pressed,
+  hovered,
+}: PressState & { label: string; ink: string; onInk: string }) {
+  const touched = pressed || Boolean(hovered);
+  const [width, setWidth] = useState(0);
+  const at = useSharedValue(0);
+  useEffect(() => {
+    at.value = withTiming(touched ? 1 : 0, {
+      duration: Motion.slow,
+      easing: Easing.out(Easing.quad),
+    });
+  }, [touched, at]);
+  const swept = useAnimatedStyle(() => ({ width: at.value * width }));
+  return (
+    <View
+      style={styles.sweepBox}
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+      aria-hidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      <Animated.View
+        style={[
+          styles.sweep,
+          { backgroundColor: pressed ? glow(ink, { pressed }) : ink },
+          swept,
+        ]}
+      >
+        {/* As wide as the whole title, so it never wraps as it uncovers. */}
+        <View style={[styles.sweepText, { width }]}>
+          <ThemedText
+            type="subtitle"
+            numberOfLines={1}
+            style={[styles.label, { color: onInk }]}
+          >
+            {label}
+          </ThemedText>
+        </View>
+      </Animated.View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  // Round the title, whose own place it must not move.
+  sweepBox: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: -SWEEP_PADDING,
+    right: -SWEEP_PADDING,
+    pointerEvents: 'none',
+  },
+  sweep: {
+    height: '100%',
+    overflow: 'hidden',
+  },
+  sweepText: {
+    paddingLeft: SWEEP_PADDING,
+  },
   // The widget's header inverted: dark ground, accent ink. On a full screen
   // the orange reads better as the text than as the background.
   header: {
@@ -386,26 +433,20 @@ const styles = StyleSheet.create({
   },
   updatedRow: {
     flexDirection: 'row',
+    alignSelf: 'flex-start',
     alignItems: 'center',
     gap: Spacing.one + Spacing.half,
   },
   updated: {
-    color: AccentColor,
     fontSize: Bar.subtitleSize,
     lineHeight: Bar.subtitleSize + 4,
     // Held open whatever the text says, so swapping the date for the offline
     // warning cannot move the grid beneath it.
     height: Bar.subtitleSize + 4,
   },
-  updatedOffline: {
-    color: OFFLINE_COLOR,
-  },
   controls: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Bar.iconGap,
-  },
-  iconButton: {
-    padding: Bar.iconPadding,
   },
 });

@@ -12,19 +12,14 @@ import {
 import type { GoingScope } from '@/caldav/ics';
 import type { CalEvent } from '@/caldav/types';
 import { BlurBackdrop } from '@/components/blur-backdrop';
+import { WhichDates } from '@/components/calendar/which-dates';
 import { EventTags } from '@/components/calendar/event-tags';
-import {
-  CheckIcon,
-  RepeatIcon,
-  ShareIcon,
-  TrashIcon,
-} from '@/components/icons';
+import { CheckIcon, ShareIcon, TrashIcon } from '@/components/icons';
 import {
   DashedLine,
   SettingsBlock,
   SettingsButton,
   SettingsButtonRow,
-  SettingsMessage,
   SettingsSection,
   SettingsValue,
 } from '@/components/settings/settings-parts';
@@ -33,16 +28,18 @@ import { ThemedView } from '@/components/themed-view';
 import { BACKDROP_BLUR, MODAL_ANIMATION } from '@/constants/backdrop';
 import { AccentColor, DangerColor, Spacing } from '@/constants/theme';
 import { useIsWide } from '@/hooks/use-is-wide';
-import { useTheme } from '@/hooks/use-theme';
 import { readableTextColor } from '@/utils/color';
 import { dayLabel, formatTime } from '@/utils/date';
 import { trayLink } from '@/utils/discover';
 import { durationLabel } from '@/utils/duration';
 import { calendarTint } from '@/utils/calendar-tint';
+import { IconSize } from '@/constants/icon-size';
+import { glow, rowInk, type PressState } from '@/utils/feedback';
+import { MovingIcon } from '@/components/moving-icon';
 
 /** A row's padding: the same on the value's two sides, and the same above and
  *  below in the time cell and the title's, so the two first lines align. */
-const ROW_PAD_X = 16;
+const ROW_PAD_X = Spacing.three;
 const ROW_PAD_Y = 12;
 /** The title and the time are one size: a row reads as one line of type. */
 const ROW_FONT = 15;
@@ -155,7 +152,6 @@ function GoingBox({
   going: boolean;
   onPress: () => void;
 }) {
-  const theme = useTheme();
   const tint = calendarTint(event.color);
   return (
     <Pressable
@@ -164,73 +160,54 @@ function GoingBox({
       aria-checked={going}
       accessibilityLabel={`Going to ${event.summary || 'this'}`}
       testID={`day-popover-going-${event.id}`}
-      style={({
-        pressed,
-        hovered,
-      }: {
-        pressed: boolean;
-        hovered?: boolean;
-      }) => [
-        styles.goingCell,
-        (pressed || hovered) && { backgroundColor: theme.backgroundSelected },
-      ]}
+      style={styles.goingCell}
     >
-      <View
-        style={[
-          styles.goingBox,
-          { borderColor: tint },
-          going && { backgroundColor: tint },
-        ]}
-      >
-        {going && <CheckIcon size={20} color={readableTextColor(tint)} />}
-      </View>
+      {(state: PressState) => {
+        const ink = glow(tint, state);
+        return (
+          <View
+            style={[
+              styles.goingBox,
+              { borderColor: ink },
+              going && { backgroundColor: ink },
+            ]}
+          >
+            {going && (
+              <CheckIcon size={IconSize.row} color={readableTextColor(tint)} />
+            )}
+          </View>
+        );
+      }}
     </Pressable>
   );
 }
 
+const GOING_SCOPES: readonly GoingScope[] = ['this', 'all'];
+
 /**
  * Going on a repeating discover event: for this date only, or for all its
  * dates, as Google Calendar and Outlook ask when you answer one date of a
- * series. This date is the filled one, the least an answer reaches.
+ * series.
  */
 function GoingScopeQuestion({
-  event,
   going,
   onChoose,
   onBack,
 }: {
-  event: CalEvent;
   /** The answer being given: going, or no longer. */
   going: boolean;
   onChoose: (scope: GoingScope) => void;
   onBack: () => void;
 }) {
-  const name = event.summary || 'This event';
   return (
     <SettingsBlock>
-      <SettingsMessage icon={RepeatIcon} testID="day-popover-going-scope">
-        {going
-          ? `${name} repeats. Going to:`
-          : `${name} repeats. No longer going to:`}
-      </SettingsMessage>
-      <SettingsButtonRow>
-        <SettingsButton
-          label="Back"
-          onPress={onBack}
-          testID="day-popover-going-back"
-        />
-        <SettingsButton
-          label="All dates"
-          onPress={() => onChoose('all')}
-          testID="day-popover-going-all"
-        />
-        <SettingsButton
-          label="This date"
-          variant="filled"
-          onPress={() => onChoose('this')}
-          testID="day-popover-going-this"
-        />
-      </SettingsButtonRow>
+      <WhichDates
+        question={going ? 'Going on which dates?' : 'Not going on which dates?'}
+        scopes={GOING_SCOPES}
+        onChoose={onChoose}
+        onBack={onBack}
+        testID="day-popover-going"
+      />
     </SettingsBlock>
   );
 }
@@ -259,14 +236,16 @@ export function DayPopover({
   discover,
   toast,
 }: Props) {
-  const theme = useTheme();
   const compact = !useIsWide();
   const sorted = [...events].sort(compareEvents);
   // A repeating discover event whose box was tapped: the list gives way to
   // the question of which dates the answer is for.
   const [asking, setAsking] = useState<CalEvent | null>(null);
+  // Escape, Back or a tap outside: out of that question first, as in the
+  // editor, then out of the list.
+  const stepBack = () => (asking ? setAsking(null) : onClose());
   return (
-    <Overlay label={dayLabel(day)} onClose={onClose}>
+    <Overlay label={dayLabel(day)} onClose={stepBack}>
       <View style={[styles.backdrop, BACKDROP_BLUR]}>
         <BlurBackdrop />
         {/* The backdrop is a layer behind the card, not around it: wrapped,
@@ -280,13 +259,13 @@ export function DayPopover({
           // closes it from the keyboard.
           <View
             style={[StyleSheet.absoluteFill, styles.dismiss]}
-            {...({ onClick: onClose } as object)}
+            {...({ onClick: stepBack } as object)}
           />
         ) : (
           // TalkBack's way out besides Back: a Close it can find.
           <Pressable
             style={StyleSheet.absoluteFill}
-            onPress={onClose}
+            onPress={stepBack}
             focusable={false}
             accessibilityLabel="Close"
           />
@@ -297,7 +276,6 @@ export function DayPopover({
               <SettingsSection title={dayLabel(day)} large>
                 {asking && discover && (
                   <GoingScopeQuestion
-                    event={asking}
                     going={!discover.isGoing(asking)}
                     onChoose={(scope) => {
                       setAsking(null);
@@ -356,23 +334,16 @@ export function DayPopover({
                                 accessibilityRole="button"
                                 accessibilityLabel={`Share ${event.summary || 'event'}`}
                                 testID={`day-popover-share-${event.id}`}
-                                style={({
-                                  pressed,
-                                  hovered,
-                                }: {
-                                  pressed: boolean;
-                                  hovered?: boolean;
-                                }) => [
-                                  styles.action,
-                                  (pressed || hovered) && {
-                                    backgroundColor: theme.backgroundSelected,
-                                  },
-                                ]}
+                                style={styles.action}
                               >
-                                <ShareIcon
-                                  size={compact ? 18 : 20}
-                                  color={AccentColor}
-                                />
+                                {(state: PressState) => (
+                                  <MovingIcon
+                                    icon={ShareIcon}
+                                    size={IconSize.row}
+                                    color={AccentColor}
+                                    {...state}
+                                  />
+                                )}
                               </Pressable>
                               {canDelete(event) && (
                                 <>
@@ -386,24 +357,16 @@ export function DayPopover({
                                     accessibilityRole="button"
                                     accessibilityLabel={`Delete ${event.summary || 'event'}`}
                                     testID={`day-popover-delete-${event.id}`}
-                                    style={({
-                                      pressed,
-                                      hovered,
-                                    }: {
-                                      pressed: boolean;
-                                      hovered?: boolean;
-                                    }) => [
-                                      styles.action,
-                                      (pressed || hovered) && {
-                                        backgroundColor:
-                                          theme.backgroundSelected,
-                                      },
-                                    ]}
+                                    style={styles.action}
                                   >
-                                    <TrashIcon
-                                      size={compact ? 18 : 20}
-                                      color={DangerColor}
-                                    />
+                                    {(state: PressState) => (
+                                      <MovingIcon
+                                        icon={TrashIcon}
+                                        size={IconSize.row}
+                                        color={DangerColor}
+                                        {...state}
+                                      />
+                                    )}
                                   </Pressable>
                                 </>
                               )}
@@ -438,7 +401,7 @@ export function DayPopover({
                             ) : null}
                           </View>
                         }
-                        value={
+                        value={(state) => (
                           // No view of its own around these: the cell lets a
                           // press through its gaps to the row's button, and a
                           // plain view would take it.
@@ -447,13 +410,20 @@ export function DayPopover({
                               style={[
                                 styles.title,
                                 compact && styles.titleCompact,
+                                event.cancelled && styles.cancelled,
+                                rowInk(state),
                                 // A link: the row opens the event's page.
                                 discover &&
                                   trayLink(event) && [
                                     styles.linked,
                                     // The calendar's own colour (the underline takes
                                     // it too: Android draws it in the text's).
-                                    { color: calendarTint(event.color) },
+                                    {
+                                      color: glow(
+                                        calendarTint(event.color),
+                                        state
+                                      ),
+                                    },
                                   ],
                               ]}
                             >
@@ -461,7 +431,7 @@ export function DayPopover({
                             </ThemedText>
                             <EventTags event={event} />
                           </>
-                        }
+                        )}
                       />
                     );
                   })}
@@ -514,6 +484,9 @@ const styles = StyleSheet.create({
   actions: {
     flex: 1,
     flexDirection: 'row',
+  },
+  cancelled: {
+    textDecorationLine: 'line-through',
   },
   linked: {
     textDecorationLine: 'underline',

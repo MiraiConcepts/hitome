@@ -12,12 +12,7 @@ import {
   EVENT_FONT_SIZE,
   EVENT_LINE_HEIGHT,
 } from '@/components/calendar/event-chip';
-import { ChipRow } from '@/components/fields/chip-row';
-import { RepeatIcon } from '@/components/icons';
-import {
-  SettingsButton,
-  SettingsMessage,
-} from '@/components/settings/settings-parts';
+import { WhichDates } from '@/components/calendar/which-dates';
 import { ThemedText } from '@/components/themed-text';
 import type { EditScope } from '@/data/events';
 import { AccentColor, FontFamilyMedium, Spacing } from '@/constants/theme';
@@ -307,12 +302,6 @@ export function DragCopy({
 const ASK_WIDTH = 300;
 const ASK_MARGIN = Spacing.two;
 
-const SCOPE_OPTIONS = [
-  { value: 'this', label: 'This event' },
-  { value: 'following', label: 'This and following' },
-  { value: 'all', label: 'All events' },
-] as const;
-
 /**
  * "Which dates?" for a repeating event dropped on another day: the editor's
  * own question and answers, in a square card where it was let go (held
@@ -334,8 +323,6 @@ export function MoveScopeAsk({
   onCancel: () => void;
 }) {
   const theme = useTheme();
-  // The narrowest reach on offer, as the editor's question starts on.
-  const [scope, setScope] = useState<EditScope>(scopes[0] ?? 'this');
   const [height, setHeight] = useState(0);
   useEffect(() => {
     const onKey = (k: KeyboardEvent) => {
@@ -360,7 +347,6 @@ export function MoveScopeAsk({
       : Math.max(ASK_MARGIN, at.y - height - ASK_MARGIN);
   return (
     <View
-      testID="move-scope"
       onLayout={(e) => setHeight(e.nativeEvent.layout.height)}
       style={[
         styles.ask,
@@ -374,30 +360,13 @@ export function MoveScopeAsk({
         },
       ]}
     >
-      <SettingsMessage icon={RepeatIcon}>
-        This is a repeating event. Move:
-      </SettingsMessage>
-      <ChipRow
-        options={SCOPE_OPTIONS.filter((o) => scopes.includes(o.value)).map(
-          (o) => ({ ...o, color: AccentColor, noMark: true })
-        )}
-        value={scope}
-        onChange={setScope}
-        testID="move-scope-choice"
+      <WhichDates
+        question="Move which dates?"
+        scopes={scopes}
+        onChoose={onChoose}
+        onBack={onCancel}
+        testID="move-scope"
       />
-      <View style={styles.askActions}>
-        <SettingsButton
-          label="Cancel"
-          onPress={onCancel}
-          testID="move-scope-cancel"
-        />
-        <SettingsButton
-          label="Move"
-          variant="filled"
-          onPress={() => onChoose(scope)}
-          testID="move-scope-confirm"
-        />
-      </View>
     </View>
   );
 }
@@ -427,13 +396,7 @@ const styles = StyleSheet.create({
   ask: {
     position: 'absolute',
     padding: Spacing.three,
-    gap: Spacing.two,
     borderWidth: 1,
     zIndex: 11,
-  },
-  askActions: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: Spacing.one + Spacing.half,
   },
 });

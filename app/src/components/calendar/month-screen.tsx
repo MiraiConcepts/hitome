@@ -68,6 +68,7 @@ import {
   type MonthGridHandle,
 } from '@/components/calendar/month-grid';
 import { HEADER_GROUND, MonthHeader } from '@/components/calendar/month-header';
+import { SHEEN_DONE_MS, TodaySheen } from '@/components/calendar/today-sheen';
 import { MonthPicker } from '@/components/calendar/month-picker';
 import { MonthPicture } from '@/components/calendar/month-picture';
 import { SNACK_SPOT, SnackBar, snackMs } from '@/components/snack-bar';
@@ -96,7 +97,11 @@ import {
 } from '@/config/dav-config';
 import { recheckSource } from '@/config/source';
 import { ensureDefaultAlert } from '@/config/alert-pref';
-import { DEFAULT_GESTURES, useGestures } from '@/config/gestures';
+import {
+  DEFAULT_GESTURES,
+  useGestures,
+  type Gestures,
+} from '@/config/gestures';
 import { useCalendarKeys } from '@/hooks/use-calendar-keys';
 import { useEscapeKey } from '@/hooks/use-escape-key';
 import { useDeepLink } from '@/hooks/use-deep-link';
@@ -301,6 +306,21 @@ export function MonthScreen() {
   const [pulse, setPulse] = useState<{ day: string; nonce: number } | null>(
     null
   );
+
+  /** Light crossing today, after a jump there. */
+  const [sheen, setSheen] = useState<{
+    run: number;
+    day: Date;
+    on: boolean;
+  } | null>(null);
+  useEffect(() => {
+    if (!sheen?.on) return;
+    const done = setTimeout(
+      () => setSheen({ ...sheen, on: false }),
+      SHEEN_DONE_MS
+    );
+    return () => clearTimeout(done);
+  }, [sheen]);
 
   const monthDate = useMemo(
     () => new Date(month.year, month.month0, 1),
@@ -691,16 +711,19 @@ export function MonthScreen() {
     }, CASCADE_DONE_MS);
   }
   // Escape (web) and Back (Android) leave discover mode before anything else
-  // would: the day list and the editor sit over it and take their own.
-  useEscapeKey(() => flipDiscover(), discover && !overlayOpen);
+  // would: the day list and the editor sit over it and take their own, and so
+  // does Settings, a screen over this one that stays mounted.
+  const pathname = usePathname();
+  const leavable = discover && !overlayOpen && pathname === '/';
+  useEscapeKey(() => flipDiscover(), leavable);
   useEffect(() => {
-    if (!discover || overlayOpen || Platform.OS !== 'android') return;
+    if (!leavable || Platform.OS !== 'android') return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       flipDiscoverRef.current();
       return true;
     });
     return () => sub.remove();
-  }, [discover, overlayOpen]);
+  }, [leavable]);
 
   /** A discover event's page (its URL, else the first link in its notes). */
   function openPage(event: CalEvent) {
@@ -937,13 +960,14 @@ export function MonthScreen() {
   }
 
   function goToday() {
-    const target = monthOfDay(null, new Date());
+    const day = new Date();
+    const target = monthOfDay(null, day);
     gridRef.current?.scrollToMonth(target.year, target.month0, true);
+    setSheen((prev) => ({ run: (prev?.run ?? 0) + 1, day, on: true }));
   }
 
   // Settings is presented over this screen rather than replacing it, so the
   // route says whether the grid is what the keyboard is pointed at.
-  const pathname = usePathname();
   useCalendarKeys({
     enabled: pathname === '/' && !overlayOpen,
     onNew: () => setEditor({ mode: 'create', day: addDay }),
@@ -1078,6 +1102,7 @@ export function MonthScreen() {
     try {
       await restoring;
       refresh();
+      if (searching) setSearchReload((n) => n + 1);
       refreshAgendaWidget();
       runAlarmReconcile();
     } catch {
@@ -1193,10 +1218,7 @@ export function MonthScreen() {
               fetchedAt={fetchedAt}
               onToday={goToday}
               onPickMonth={() => setPickingMonth(true)}
-              tapPicksMonth={gestures.monthTap === 'picker'}
-              onRefresh={onManualRefresh}
               onAdd={() => setEditor({ mode: 'create', day: addDay })}
-              onShareMonth={onShareMonth}
               onSettings={() => router.navigate('/settings')}
               onSearch={() => setSearching(true)}
               pullHandlers={
@@ -1267,7 +1289,7 @@ export function MonthScreen() {
                   onHoldEvent={onHoldEvent}
                   // Discover mode keeps its own: a tap opens the day list,
                   // a hold the event's page.
-                  gestures={discover ? DEFAULT_GESTURES : gestures}
+                  gestures={discover ? DISCOVER_GESTURES : gestures}
                   // With the header: today's outline fades to orange as the
                   // bar does.
                   discover={headerDiscover}
@@ -1286,6 +1308,14 @@ export function MonthScreen() {
                   width={gridSize.width}
                   height={gridSize.height}
                   color={theme.background}
+                />
+              )}
+              {sheen?.on && gridSize && (
+                <TodaySheen
+                  key={sheen.run}
+                  width={gridSize.width}
+                  height={gridSize.height}
+                  day={sheen.day}
                 />
               )}
               {(!gridAnchored || !gridSize) && (
@@ -1312,7 +1342,7 @@ export function MonthScreen() {
               message={problem?.title ?? error}
               // A rejected login is not something retrying fixes.
               action={{
-                label: authFailed && !problem ? 'Settings' : 'Retry',
+                label: authFailed && !problem ? 'Settings' : 'Try again',
                 onPress:
                   authFailed && !problem
                     ? () => router.navigate('/settings')
@@ -1406,6 +1436,10 @@ export function MonthScreen() {
             setPickingMonth(false);
             goToday();
           }}
+          onShareMonth={() => {
+            setPickingMonth(false);
+            onShareMonth();
+          }}
           onClose={() => setPickingMonth(false)}
         />
       )}
@@ -1447,6 +1481,10 @@ export function MonthScreen() {
 }
 
 const COVER_SPINNER_DELAY_MS = 600;
+/** Discover mode's taps: an event opens the day it was tapped on, whichever
+ *  of its days that is. */
+const DISCOVER_GESTURES: Gestures = { ...DEFAULT_GESTURES, eventTap: 'day' };
+
 /** Pull to refresh: how the finger's travel becomes the screen's, the most
  *  it moves, how far it must go to refresh, where it holds while refreshing,
  *  and how fast it goes back. */

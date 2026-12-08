@@ -19,8 +19,9 @@ its reminders on the device itself.
   the calendars being merged.
 - The grid is a single ribbon of weeks from 1900 to 2100, snapped to month
   starts. A month boundary is a landing point rather than a separate screen, so
-  a week is never drawn twice and scrolling never restarts. Holding the month
-  name opens a picker for jumping straight to any month of any year.
+  a week is never drawn twice and scrolling never restarts. The month name
+  opens a picker for jumping straight to any month of any year, and the date
+  under it goes back to today.
 - Fetched months accumulate and are only ever replaced by a fresher fetch,
   never dropped on navigation, which is what used to make events vanish
   mid-scroll. Neighbouring months are prefetched outward in waves.
@@ -44,8 +45,7 @@ its reminders on the device itself.
   feed that writes it stays in charge.
 - What a tap and a hold do is a setting, per device: whether tapping an empty
   day starts an event, opens the day or does nothing, whether tapping an event
-  opens it or its day, what a hold does, and whether tapping the month name
-  goes to today or opens the month picker.
+  opens it or its day, and what a hold does.
 - Reminders are scheduled as one alarm per concrete occurrence inside a rolling
   two-week horizon, because the platform has no recurring trigger. Every open
   re-derives the whole set and reschedules it, since a force-stop can wipe the

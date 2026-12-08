@@ -48,6 +48,10 @@ import {
   type AgendaRow,
   type SearchIndex,
 } from '@/utils/search';
+import { IconButton } from '@/components/icon-button';
+import { CardFrame, DashedLine } from '@/components/settings/settings-parts';
+import { IconSize } from '@/constants/icon-size';
+import { rowInk, type PressState } from '@/utils/feedback';
 
 /** Every row one height, so the list can place any of them without
  *  measuring: opening at today and keeping its place when earlier events
@@ -221,7 +225,7 @@ export function SearchScreen({
     <View style={styles.fieldWrap}>
       <View style={styles.fieldIcon}>
         <SearchIcon
-          size={18}
+          size={IconSize.text}
           color={wide ? theme.textSecondary : Colors.dark.textSecondary}
         />
       </View>
@@ -257,23 +261,19 @@ export function SearchScreen({
         ]}
       />
       {query !== '' && (
-        <Pressable
+        <IconButton
+          icon={XIcon}
+          label="Clear search"
+          size={IconSize.row}
+          color={Colors.dark.textSecondary}
           onPress={() => {
             setQuery('');
             input.current?.clear();
             input.current?.focus();
           }}
-          hitSlop={8}
           style={styles.clear}
-          accessibilityRole="button"
-          accessibilityLabel="Clear search"
           testID="search-clear"
-        >
-          <XIcon
-            size={18}
-            color={wide ? theme.textSecondary : Colors.dark.textSecondary}
-          />
-        </Pressable>
+        />
       )}
     </View>
   );
@@ -376,16 +376,12 @@ export function SearchScreen({
             edges={['top', 'left', 'right', 'bottom']}
           >
             <View style={styles.bar}>
-              <Pressable
+              <IconButton
+                icon={ChevronLeftIcon}
+                label="Close search"
                 onPress={onClose}
-                hitSlop={8}
-                style={styles.back}
-                accessibilityRole="button"
-                accessibilityLabel="Close search"
                 testID="search-close"
-              >
-                <ChevronLeftIcon size={24} color={AccentColor} />
-              </Pressable>
+              />
               {field}
             </View>
             {body}
@@ -403,10 +399,13 @@ export function SearchScreen({
           style={[StyleSheet.absoluteFill, styles.dismiss]}
           {...({ onClick: onClose } as object)}
         />
-        <ThemedView style={styles.card} testID="search-screen">
+        <CardFrame
+          style={[styles.card, { backgroundColor: theme.background }]}
+          testID="search-screen"
+        >
           <View style={styles.cardBar}>{field}</View>
           {body}
-        </ThemedView>
+        </CardFrame>
         {toast}
       </View>
     </Overlay>
@@ -449,54 +448,62 @@ function ResultRow({
       accessibilityRole="button"
       accessibilityLabel={`${event.summary || '(untitled)'}, ${event.start.toLocaleDateString()}`}
       testID={`search-row-${event.id}`}
-      style={({
-        pressed,
-        hovered,
-      }: {
-        pressed: boolean;
-        hovered?: boolean;
-      }) => [
-        styles.row,
-        { borderBottomColor: theme.rule },
-        (pressed || hovered || selected) && {
-          backgroundColor: theme.backgroundSelected,
-        },
-        hidden && styles.hidden,
-      ]}
+      style={[styles.row, hidden && styles.hidden]}
     >
-      <View style={{ width: compact ? WHEN_COLUMN_COMPACT : WHEN_COLUMN }}>
-        <ThemedText type="smallBold" numberOfLines={1}>
-          {day}
-        </ThemedText>
-        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-          {event.allDay ? 'All day' : formatTime(event.start)}
-        </ThemedText>
-      </View>
-      <View
-        style={[
-          styles.what,
-          notGoing && [styles.notGoing, { borderColor: tint }],
-        ]}
-      >
-        <ThemedText
-          numberOfLines={1}
-          style={[styles.title, event.cancelled && styles.cancelled]}
-        >
-          <Marked text={event.summary || '(untitled)'} words={words} />
-        </ThemedText>
-        <View style={styles.calendarLine}>
-          <CalendarMark icon={event.icon} size={14} color={tint} />
-          <ThemedText
-            type="small"
-            themeColor="textSecondary"
-            numberOfLines={1}
-            style={styles.calendarText}
+      {(state: PressState) => (
+        <>
+          <View style={styles.rowRule} pointerEvents="none">
+            <DashedLine />
+          </View>
+          <View style={{ width: compact ? WHEN_COLUMN_COMPACT : WHEN_COLUMN }}>
+            <ThemedText type="smallBold" numberOfLines={1}>
+              {day}
+            </ThemedText>
+            <ThemedText
+              type="small"
+              themeColor="textSecondary"
+              numberOfLines={1}
+            >
+              {event.allDay ? 'All day' : formatTime(event.start)}
+            </ThemedText>
+          </View>
+          <View
+            style={[
+              styles.what,
+              notGoing && [styles.notGoing, { borderColor: tint }],
+            ]}
           >
-            {second}
-          </ThemedText>
-          {hidden && <EyeOffIcon size={14} color={theme.textSecondary} />}
-        </View>
-      </View>
+            <ThemedText
+              numberOfLines={1}
+              style={[
+                styles.title,
+                event.cancelled && styles.cancelled,
+                rowInk({ ...state, hovered: state.hovered || selected }),
+              ]}
+            >
+              <Marked text={event.summary || '(untitled)'} words={words} />
+            </ThemedText>
+            <View style={styles.calendarLine}>
+              <CalendarMark
+                icon={event.icon}
+                size={IconSize.text}
+                color={tint}
+              />
+              <ThemedText
+                type="small"
+                themeColor="textSecondary"
+                numberOfLines={1}
+                style={styles.calendarText}
+              >
+                {second}
+              </ThemedText>
+              {hidden && (
+                <EyeOffIcon size={IconSize.text} color={theme.textSecondary} />
+              )}
+            </View>
+          </View>
+        </>
+      )}
     </Pressable>
   );
 }
@@ -534,9 +541,6 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.three,
     backgroundColor: HEADER_GROUND,
   },
-  back: {
-    padding: 6,
-  },
   fieldWrap: {
     flex: 1,
     justifyContent: 'center',
@@ -553,8 +557,7 @@ const styles = StyleSheet.create({
   },
   clear: {
     position: 'absolute',
-    right: 10,
-    padding: 2,
+    right: 6,
   },
   body: {
     flex: 1,
@@ -586,8 +589,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: Spacing.three,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderStyle: 'dashed',
+  },
+  rowRule: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
   },
   hidden: {
     opacity: 0.5,

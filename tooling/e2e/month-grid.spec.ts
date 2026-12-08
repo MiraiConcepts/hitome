@@ -322,10 +322,9 @@ test("month grid: chips, banners, navigation, editors", async ({ page }) => {
     // One occurrence: the middle day goes, the other two stay.
     await grid(page).getByText("🧪 E2E Recurring").nth(1).click();
     await page.getByTestId("editor-delete").click();
-    await page.getByTestId("editor-scope-this").click();
-    await page.getByTestId("editor-scope-confirm").scrollIntoViewIfNeeded();
+    await expect(page.getByTestId("editor-scope")).toBeVisible();
     await shot(page, "06c-recurring-delete-scope");
-    await page.getByTestId("editor-scope-confirm").click();
+    await page.getByTestId("editor-scope-this").click();
     await expect(grid(page).getByText("🧪 E2E Recurring")).toHaveCount(2, {
       timeout: 30_000,
     });
@@ -334,7 +333,6 @@ test("month grid: chips, banners, navigation, editors", async ({ page }) => {
     await grid(page).getByText("🧪 E2E Recurring").nth(1).click();
     await page.getByTestId("editor-delete").click();
     await page.getByTestId("editor-scope-all").click();
-    await page.getByTestId("editor-scope-confirm").click();
     await expect(grid(page).getByText("🧪 E2E Recurring")).toHaveCount(0, {
       timeout: 30_000,
     });
@@ -615,7 +613,9 @@ test("a11y: toasts and the connection banner are live regions", async ({
 
   // The server stops answering: the banner is an alert.
   await page.route("**/dav/**", (route) => route.abort());
-  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  // Coming back to the tab refreshes, at most once in five seconds.
+  await page.waitForTimeout(5_500);
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   const banner = page.getByTestId("error-banner");
   await expect(banner).toBeVisible({ timeout: 30_000 });
   await expect(banner).toHaveAttribute("role", "alert");
@@ -697,6 +697,7 @@ test("the header copies the month as a square picture", async ({
       },
     });
   });
+  await page.getByTestId("calendar-pick-month").click();
   await page.getByTestId("calendar-share-month").click();
   await expect(page.getByText("Agenda copied")).toBeVisible({
     timeout: 20_000,

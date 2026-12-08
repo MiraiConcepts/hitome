@@ -5,6 +5,7 @@ import {
   GiftIcon,
   type IconProps,
 } from '@/components/icons';
+import { IconSize } from '@/constants/icon-size';
 
 type Props = IconProps & { icon?: EventIcon };
 
@@ -14,7 +15,7 @@ type Props = IconProps & { icon?: EventIcon };
  * any other. Used wherever a
  * calendar is named — the chips, the day list, Settings.
  */
-export function CalendarMark({ icon, size = 14, color }: Props) {
+export function CalendarMark({ icon, size = IconSize.text, color }: Props) {
   const Icon =
     icon === 'gift'
       ? GiftIcon

@@ -220,6 +220,7 @@ export function OverlayHost({ children }: { children: ReactNode }) {
             });
           }}
           onToday={() => setPicker(null)}
+          onShareMonth={() => setPicker(null)}
           onClose={() => setPicker(null)}
         />
       )}

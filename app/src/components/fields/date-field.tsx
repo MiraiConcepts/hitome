@@ -9,6 +9,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { parseDay } from '@/utils/date';
 
 import { FieldChrome, type DateFieldProps } from './field-chrome';
+import { glowEdge, type PressState } from '@/utils/feedback';
 
 /** '19 Jul 2026' — display only; the value stays 'YYYY-MM-DD'. */
 function pretty(value: string): string {
@@ -52,12 +53,10 @@ export function DateField({
           Keyboard.dismiss();
           setOpen(true);
         }}
-        style={({ pressed }) => [
+        style={(state: PressState) => [
           styles.field,
-          {
-            borderColor: theme.backgroundSelected,
-            backgroundColor: pressed ? theme.backgroundSelected : 'transparent',
-          },
+          { borderColor: theme.backgroundSelected },
+          glowEdge(state),
         ]}
       >
         <Text style={[styles.value, { color: theme.text }]}>

@@ -5,14 +5,10 @@ import { ScrollView } from 'react-native-gesture-handler';
 import type { EventIcon } from '@/caldav/types';
 import { CalendarMark } from '@/components/calendar/calendar-mark';
 import { ThemedText } from '@/components/themed-text';
-import {
-  AccentColor,
-  FontFamilyBold,
-  OnAccentColor,
-  Spacing,
-} from '@/constants/theme';
+import { AccentColor, FontFamilyBold, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { rgbHex } from '@/utils/color';
+import { chosenLook, glowEdge, type PressState } from '@/utils/feedback';
 
 export type ChipOption<T extends string> = {
   value: T;
@@ -23,8 +19,6 @@ export type ChipOption<T extends string> = {
   color?: string;
   /** Which calendar mark to show beside a colored option. */
   icon?: EventIcon;
-  /** A colored option that is not a calendar: the color, without the mark. */
-  noMark?: boolean;
 };
 
 type Props<T extends string> = {
@@ -42,14 +36,12 @@ type Props<T extends string> = {
 
 const CHIP_HIT_SLOP = { top: 10, bottom: 10, left: 3, right: 3 };
 
-/** 12% of a color, as #RRGGBBAA — the selected chip's fill. */
-const tint = (hex: string) => `${rgbHex(hex)}1F`;
-
 /**
  * Row of selectable pills — the editor's dependency-free stand-in for a
  * dropdown (repeat preset, repeat end, alert offset, calendar). Wraps by
  * default so every option stays visible; `singleLine` keeps it to one strip.
- * Outlined at rest, filled when selected — accent, or the option's own color.
+ * Outlined at rest; selected, tinted in the accent or the option's own color
+ * (chosenLook).
  */
 export function ChipRow<T extends string>({
   options,
@@ -91,30 +83,15 @@ export function ChipRow<T extends string>({
         // 28pt chips, reached as 48pt: the margin is invisible and stops
         // short of the 6pt gap's middle, so neighbours never overlap.
         hitSlop={CHIP_HIT_SLOP}
-        android_ripple={{
-          color: `${rgbHex(own ?? AccentColor)}40`,
-          foreground: true,
-        }}
-        style={({ pressed }) => [
+        style={(state: PressState) => [
           styles.chip,
           singleLine && styles.chipCompact,
           selected
-            ? own
-              ? { borderColor: own, backgroundColor: tint(own) }
-              : styles.chipAccent
-            : {
-                borderColor: theme.backgroundSelected,
-                // Android has the ripple; elsewhere, a pressed fill.
-                backgroundColor:
-                  pressed && Platform.OS !== 'android'
-                    ? theme.backgroundSelected
-                    : 'transparent',
-              },
+            ? chosenLook(own ?? AccentColor)
+            : [{ borderColor: theme.backgroundSelected }, glowEdge(state)],
         ]}
       >
-        {own && !option.noMark && (
-          <CalendarMark icon={option.icon} color={own} />
-        )}
+        {own && <CalendarMark icon={option.icon} color={own} />}
         {/* Sized by an invisible bold copy, so selecting a chip (which
             bolds its label) never changes its width and shifts the row. */}
         <View>
@@ -134,7 +111,7 @@ export function ChipRow<T extends string>({
               styles.label,
               styles.labelShown,
               selected && styles.labelSelected,
-              selected && { color: own ?? OnAccentColor },
+              selected && { color: own ?? AccentColor },
               !selected && own ? { color: theme.textSecondary } : null,
             ]}
           >
@@ -187,10 +164,6 @@ const styles = StyleSheet.create({
   // width without the last one cut off at the edge.
   chipCompact: {
     paddingHorizontal: Spacing.one + Spacing.half,
-  },
-  chipAccent: {
-    borderColor: AccentColor,
-    backgroundColor: AccentColor,
   },
   label: {
     fontSize: 13,

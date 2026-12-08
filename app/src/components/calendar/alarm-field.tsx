@@ -52,7 +52,7 @@ type Props = {
 export function AlarmField({ value, onChange, allDay, hint, testID }: Props) {
   if (value.kind === 'foreign') {
     return (
-      <FieldStack label="Alert" icon={BellIcon} testID={testID}>
+      <FieldStack label="Reminder" icon={BellIcon} testID={testID}>
         <SettingsMessage>
           Custom alert (set in another app), kept as is.
         </SettingsMessage>
@@ -71,7 +71,7 @@ export function AlarmField({ value, onChange, allDay, hint, testID }: Props) {
       : [...presets];
 
   return (
-    <FieldStack label="Alert" icon={BellIcon} testID={testID}>
+    <FieldStack label="Reminder" icon={BellIcon} testID={testID}>
       <ChipRow
         options={options}
         singleLine

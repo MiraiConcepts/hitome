@@ -39,6 +39,8 @@ import {
 } from '@/config/week-start';
 import { AccentColor, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { IconSize } from '@/constants/icon-size';
+import { rowInk } from '@/utils/feedback';
 
 /** The web is clicked, has no widget, and its first day comes from the
  *  browser's language rather than a phone's region. */
@@ -124,29 +126,31 @@ export function CalendarsSection() {
               selected={selected}
               testID={`settings-calendar-${calendar.name}`}
             >
-              <View style={styles.row}>
-                <CalendarMark
-                  icon={calendar.icon}
-                  size={MARK_SIZE}
-                  color={calendar.color ?? theme.textSecondary}
-                />
-                <ThemedText
-                  type="small"
-                  themeColor={role === 'hidden' ? 'placeholder' : undefined}
-                  style={styles.name}
-                >
-                  {calendar.name}
-                </ThemedText>
-                {selected && (
-                  <CheckIcon size={CHECK_SIZE} color={AccentColor} />
-                )}
-                <CalendarRoleSwitch
-                  name={calendar.name}
-                  role={role}
-                  onChange={(next) => changeRole(calendar.url, next)}
-                  testID={`settings-calendar-role-${calendar.name}`}
-                />
-              </View>
+              {(state) => (
+                <View style={styles.row}>
+                  <CalendarMark
+                    icon={calendar.icon}
+                    size={IconSize.text}
+                    color={calendar.color ?? theme.textSecondary}
+                  />
+                  <ThemedText
+                    type="small"
+                    themeColor={role === 'hidden' ? 'placeholder' : undefined}
+                    style={[styles.name, role !== 'tray' && rowInk(state)]}
+                  >
+                    {calendar.name}
+                  </ThemedText>
+                  {selected && (
+                    <CheckIcon size={IconSize.row} color={AccentColor} />
+                  )}
+                  <CalendarRoleSwitch
+                    name={calendar.name}
+                    role={role}
+                    onChange={(next) => changeRole(calendar.url, next)}
+                    testID={`settings-calendar-role-${calendar.name}`}
+                  />
+                </View>
+              )}
             </SettingsBlock>
           );
         })}
@@ -191,9 +195,6 @@ export function CalendarsSection() {
     </SettingsSection>
   );
 }
-
-const CHECK_SIZE = 20;
-const MARK_SIZE = 16;
 
 /** A weekday's name in the phone's language, from Date#getDay's numbering
  *  (2024-01-07 was a Sunday). */

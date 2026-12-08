@@ -449,7 +449,7 @@ export function SettingsPartsSection() {
       <Specimen
         name="GesturesSection"
         file="components/settings/gestures-section.tsx"
-        shows="Live, view only: this device's real choices for a tap on an empty day, a tap on an event, a hold, and the month name; its chips would change them, so presses are off."
+        shows="Live, view only: this device's real choices for a tap on an empty day, a tap on an event, and a hold; its chips would change them, so presses are off."
       >
         <View style={styles.cardBox}>
           <ViewOnly>

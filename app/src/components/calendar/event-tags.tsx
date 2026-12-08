@@ -7,6 +7,7 @@ import { AccentColor, OnAccentColor } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { linkHost } from '@/widget/format';
 import { toWidgetEvent } from '@/widget/select-upcoming';
+import { glow, type PressState } from '@/utils/feedback';
 
 /**
  * An event's place, meeting link and other link as the agenda widget's tags:
@@ -74,7 +75,10 @@ function Tag({
       onPress={() => Linking.openURL(uri).catch(() => {})}
       accessibilityRole="link"
       accessibilityLabel={label}
-      style={[styles.tag, { backgroundColor: background }]}
+      style={(state: PressState) => [
+        styles.tag,
+        { backgroundColor: glow(background, state) },
+      ]}
     >
       {/* Wraps rather than cutting a long place short: a name is worth
           reading whole. */}

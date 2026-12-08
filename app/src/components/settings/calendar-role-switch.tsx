@@ -10,7 +10,9 @@ import {
 import type { CalendarRole } from '@/config/calendar-visibility';
 import { AccentColor } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { mixHex } from '@/utils/color';
+import { IconSize } from '@/constants/icon-size';
+import { chosenLook, type PressState } from '@/utils/feedback';
+import { MovingIcon } from '@/components/moving-icon';
 
 /** The three roles, in order, with their icon, their name in Settings'
  *  legend, and what a screen reader says after the calendar's name
@@ -51,8 +53,6 @@ export function CalendarRoleSwitch({
   testID?: string;
 }) {
   const theme = useTheme();
-  // A step off the card: the tray the three sit in.
-  const tray = mixHex(theme.background, theme.text, 0.04);
   return (
     <View
       accessibilityRole="radiogroup"
@@ -69,21 +69,27 @@ export function CalendarRoleSwitch({
             accessibilityRole="radio"
             aria-checked={on}
             accessibilityLabel={`${name} ${label}`}
-            style={({ pressed }) => [
+            style={[
               styles.segment,
-              { backgroundColor: tray },
-              on && [
-                styles.chosen,
-                { backgroundColor: theme.backgroundSelected },
-              ],
-              pressed && !on && { backgroundColor: theme.backgroundSelected },
+              { borderColor: theme.backgroundSelected },
+              on && [chosenLook(AccentColor), styles.chosen],
             ]}
             testID={testID && `${testID}-${option}`}
           >
-            <Icon
-              size={ICON_SIZE}
-              color={on ? AccentColor : theme.placeholder}
-            />
+            {(state: PressState) => (
+              <MovingIcon
+                icon={Icon}
+                size={IconSize.row}
+                color={
+                  on
+                    ? AccentColor
+                    : state.hovered
+                      ? theme.text
+                      : theme.placeholder
+                }
+                {...state}
+              />
+            )}
           </Pressable>
         );
       })}
@@ -91,19 +97,19 @@ export function CalendarRoleSwitch({
   );
 }
 
-const ICON_SIZE = 18;
-
 const styles = StyleSheet.create({
   group: {
     flexDirection: 'row',
   },
+  // Over its neighbours' edges, which it shares.
   chosen: {
-    borderWidth: 1,
-    borderColor: AccentColor,
+    zIndex: 1,
   },
   segment: {
-    width: 32,
+    width: 33,
     height: 28,
+    borderWidth: 1,
+    marginLeft: -1,
     alignItems: 'center',
     justifyContent: 'center',
   },

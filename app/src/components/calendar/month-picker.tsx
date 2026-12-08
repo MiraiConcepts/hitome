@@ -1,5 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withTiming,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BlurBackdrop } from '@/components/blur-backdrop';
@@ -7,28 +14,30 @@ import { Overlay } from '@/components/calendar/day-popover';
 import { ChevronLeftIcon, ChevronRightIcon } from '@/components/icons';
 import {
   CardFrame,
+  SettingsBlock,
   SettingsButton,
   SettingsButtonRow,
 } from '@/components/settings/settings-parts';
 import { ThemedText } from '@/components/themed-text';
 import { BACKDROP_BLUR } from '@/constants/backdrop';
-import {
-  AccentColor,
-  FontFamilyBold,
-  OnAccentColor,
-  Spacing,
-} from '@/constants/theme';
+import { AccentColor, FontFamilyBold, Spacing } from '@/constants/theme';
 import { useIsWide } from '@/hooks/use-is-wide';
 import { useTheme } from '@/hooks/use-theme';
 import { FIRST_YEAR, LAST_YEAR, type MonthAnchor } from '@/utils/calendar-grid';
+import { TODAY_COLOR } from '@/components/calendar/today-mark';
+import { IconSize } from '@/constants/icon-size';
+import { chosenLook, glowEdge, type PressState } from '@/utils/feedback';
+import { MovingIcon } from '@/components/moving-icon';
 
 type Props = {
-  /** The month the grid shows: the picker opens on its year, marked filled. */
+  /** The month the grid shows: the picker opens on its year, tinted. */
   shown: MonthAnchor;
-  /** Today's month, marked with an outline in whichever year it falls. */
+  /** Today's month, in the grid's blue in whichever year it falls. */
   today: MonthAnchor;
   onPick: (month: MonthAnchor) => void;
   onToday: () => void;
+  /** The shown month as a picture: copied on the web, shared on Android. */
+  onShareMonth: () => void;
   onClose: () => void;
 };
 
@@ -43,12 +52,19 @@ const monthName = (month0: number, style: 'short' | 'long') =>
   new Date(2000, month0, 1).toLocaleDateString(undefined, { month: style });
 
 /**
- * The month picker, opened by holding the month name: a year with arrows
- * either side and its twelve months, and Today. A far month is otherwise a
+ * The month picker, opened by the month name: a year with arrows
+ * either side and its twelve months, the shown month as a picture, and Today. A far month is otherwise a
  * long swipe away. A card at the bottom of a phone, in thumb reach; centred
  * on a wide screen, as the day list is.
  */
-export function MonthPicker({ shown, today, onPick, onToday, onClose }: Props) {
+export function MonthPicker({
+  shown,
+  today,
+  onPick,
+  onToday,
+  onShareMonth,
+  onClose,
+}: Props) {
   const theme = useTheme();
   const wide = useIsWide();
   const insets = useSafeAreaInsets();
@@ -117,55 +133,82 @@ export function MonthPicker({ shown, today, onPick, onToday, onClose }: Props) {
                   const current =
                     year === today.year && month0 === today.month0;
                   return (
-                    <Pressable
-                      key={month0}
-                      onPress={() => onPick({ year, month0 })}
-                      accessibilityRole="button"
-                      accessibilityLabel={`${monthName(month0, 'long')} ${year}`}
-                      accessibilityState={{ selected }}
-                      testID={`month-picker-${month0}`}
-                      style={({
-                        pressed,
-                        hovered,
-                      }: {
-                        pressed: boolean;
-                        hovered?: boolean;
-                      }) => [
-                        styles.month,
-                        { borderColor: theme.rule },
-                        (pressed || hovered) && {
-                          backgroundColor: theme.backgroundSelected,
-                        },
-                        current && styles.monthToday,
-                        selected && styles.monthShown,
-                      ]}
-                    >
-                      <ThemedText
-                        type={selected || current ? 'smallBold' : 'small'}
-                        style={
-                          selected
-                            ? styles.monthShownText
-                            : current && styles.monthTodayText
-                        }
+                    <Landing key={month0} order={month0}>
+                      <Pressable
+                        onPress={() => onPick({ year, month0 })}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${monthName(month0, 'long')} ${year}`}
+                        accessibilityState={{ selected }}
+                        testID={`month-picker-${month0}`}
+                        style={(state: PressState) => [
+                          styles.month,
+                          { borderColor: theme.rule },
+                          glowEdge(state),
+                          current && styles.monthToday,
+                          selected && [
+                            !current && chosenLook(AccentColor),
+                            styles.monthShown,
+                          ],
+                        ]}
                       >
-                        {monthName(month0, 'short')}
-                      </ThemedText>
-                    </Pressable>
+                        <ThemedText
+                          type={selected || current ? 'smallBold' : 'small'}
+                          style={selected && !current && styles.monthShownText}
+                        >
+                          {monthName(month0, 'short')}
+                        </ThemedText>
+                      </Pressable>
+                    </Landing>
                   );
                 })}
               </View>
             ))}
           </View>
-          <SettingsButtonRow>
-            <SettingsButton
-              label="Today"
-              onPress={onToday}
-              testID="month-picker-today"
-            />
-          </SettingsButtonRow>
+          <SettingsBlock>
+            <SettingsButtonRow>
+              <SettingsButton
+                label={Platform.OS === 'web' ? 'Copy agenda' : 'Share agenda'}
+                onPress={onShareMonth}
+                testID="calendar-share-month"
+              />
+              <SettingsButton
+                label="Today"
+                onPress={onToday}
+                testID="month-picker-today"
+              />
+            </SettingsButtonRow>
+          </SettingsBlock>
         </CardFrame>
       </View>
     </Overlay>
+  );
+}
+
+/** How far behind the month before it each one lands, and how long it takes. */
+const LANDING_STAGGER_MS = 28;
+const LANDING_MS = 300;
+
+/** A month landing in its place as the picker opens, one after another. */
+function Landing({ order, children }: { order: number; children: ReactNode }) {
+  const at = useSharedValue(0);
+  useEffect(() => {
+    at.value = withDelay(
+      order * LANDING_STAGGER_MS,
+      withTiming(1, {
+        duration: LANDING_MS,
+        easing: Easing.out(Easing.back(1.7)),
+      })
+    );
+  }, [order, at]);
+  const landing = useAnimatedStyle(() => ({
+    opacity: Math.min(at.value, 1),
+    transform: [
+      { translateY: (1 - at.value) * 8 },
+      { scale: 0.8 + at.value * 0.2 },
+    ],
+  }));
+  return (
+    <Animated.View style={[styles.landing, landing]}>{children}</Animated.View>
   );
 }
 
@@ -188,19 +231,17 @@ function YearArrow({
       accessibilityLabel={direction < 0 ? 'Previous year' : 'Next year'}
       accessibilityState={{ disabled }}
       testID={direction < 0 ? 'month-picker-prev' : 'month-picker-next'}
-      style={({
-        pressed,
-        hovered,
-      }: {
-        pressed: boolean;
-        hovered?: boolean;
-      }) => [
-        styles.arrow,
-        (pressed || hovered) &&
-          !disabled && { backgroundColor: theme.backgroundSelected },
-      ]}
+      style={styles.arrow}
     >
-      <Icon size={24} color={disabled ? theme.rule : AccentColor} />
+      {(state: PressState) => (
+        <MovingIcon
+          icon={Icon}
+          size={IconSize.header}
+          color={disabled ? theme.rule : AccentColor}
+          pressed={state.pressed}
+          hovered={!disabled && state.hovered}
+        />
+      )}
     </Pressable>
   );
 }
@@ -254,24 +295,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: Spacing.one,
   },
-  month: {
+  landing: {
     flex: 1,
+  },
+  month: {
     height: CELL_HEIGHT,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
   },
   monthToday: {
-    borderColor: AccentColor,
-  },
-  monthTodayText: {
-    color: AccentColor,
+    backgroundColor: TODAY_COLOR,
   },
   monthShown: {
-    backgroundColor: AccentColor,
     borderColor: AccentColor,
   },
   monthShownText: {
-    color: OnAccentColor,
+    color: AccentColor,
   },
 });

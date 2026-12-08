@@ -7,6 +7,9 @@ import { Card, DashedLine } from '@/components/settings/settings-parts';
 import { ThemedText } from '@/components/themed-text';
 import { Motion } from '@/constants/motion';
 import { AccentColor, Colors, DangerColor, Spacing } from '@/constants/theme';
+import { IconSize } from '@/constants/icon-size';
+import { glow, type PressState } from '@/utils/feedback';
+import { MovingIcon } from '@/components/moving-icon';
 
 /** How long a message with Undo stays: long enough that Undo is still there
  *  once the grid has visibly changed and the mistake sinks in. */
@@ -75,7 +78,7 @@ export function SnackBar({
           <View style={styles.snackBody}>
             <View style={styles.snackIcon}>
               <Icon
-                size={18}
+                size={IconSize.row}
                 color={Icon === TrashIcon ? DangerColor : AccentColor}
               />
             </View>
@@ -99,13 +102,23 @@ export function SnackBar({
                 ]}
                 onPress={action.onPress}
               >
-                {ActionIcon ? (
-                  <ActionIcon size={22} color={AccentColor} />
-                ) : (
-                  <ThemedText type="smallBold" style={styles.snackActionText}>
-                    {action.label}
-                  </ThemedText>
-                )}
+                {(state: PressState) =>
+                  ActionIcon ? (
+                    <MovingIcon
+                      icon={ActionIcon}
+                      size={IconSize.row}
+                      color={AccentColor}
+                      {...state}
+                    />
+                  ) : (
+                    <ThemedText
+                      type="smallBold"
+                      style={{ color: glow(AccentColor, state) }}
+                    >
+                      {action.label}
+                    </ThemedText>
+                  )
+                }
               </Pressable>
             </>
           )}
@@ -166,8 +179,8 @@ const styles = StyleSheet.create({
   // Its own size, whatever the message: a long one wraps beside it and must
   // not squeeze the glyph.
   snackIcon: {
-    width: 18,
-    height: 18,
+    width: IconSize.row,
+    height: IconSize.row,
     flexShrink: 0,
   },
   snackText: {
@@ -186,8 +199,5 @@ const styles = StyleSheet.create({
     minWidth: 48,
     alignItems: 'center',
     paddingHorizontal: Spacing.two,
-  },
-  snackActionText: {
-    color: AccentColor,
   },
 });

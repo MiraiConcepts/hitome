@@ -99,7 +99,7 @@ export function SetupScreen() {
           {noCalendars ? (
             <SettingsButtonRow>
               <SettingsButton
-                label="Check again"
+                label="Try again"
                 busy={busy}
                 onPress={() => run(recheckSource)}
                 testID="setup-check-again"

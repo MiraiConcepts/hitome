@@ -8,6 +8,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { CircleDashedIcon } from '@/components/icons';
+import { IconSize } from '@/constants/icon-size';
 
 /** One revolution. Slow on purpose: this only says "working". */
 const SPIN_MS = 2000;
@@ -19,7 +20,7 @@ const SPIN_MS = 2000;
  */
 export function Spinner({
   color,
-  size = 18,
+  size = IconSize.row,
 }: {
   color: string;
   size?: number;

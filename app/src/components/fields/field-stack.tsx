@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { FieldLabel } from '@/components/fields/field-label';
 import type { IconProps } from '@/components/icons';
+import { IconSize } from '@/constants/icon-size';
 import { AccentColor, Spacing } from '@/constants/theme';
 
 type Props = {
@@ -12,9 +13,6 @@ type Props = {
   children: ReactNode;
   testID?: string;
 };
-
-/** Caption glyph size: the caption's 16pt line, less a little air. */
-const ICON_SIZE = 14;
 
 /**
  * A labelled field with its caption above it rather than beside it — for a
@@ -34,10 +32,8 @@ export function FieldStack({ label, icon: Icon, children, testID }: Props) {
       testID={testID}
     >
       <View style={styles.caption}>
-        {Icon && <Icon size={ICON_SIZE} color={AccentColor} />}
-        <FieldLabel style={styles.label} nativeID={captionId}>
-          {label}
-        </FieldLabel>
+        {Icon && <Icon size={IconSize.text} color={AccentColor} />}
+        <FieldLabel nativeID={captionId}>{label}</FieldLabel>
       </View>
       {children}
     </View>
@@ -47,9 +43,6 @@ export function FieldStack({ label, icon: Icon, children, testID }: Props) {
 const styles = StyleSheet.create({
   stack: {
     gap: Spacing.two,
-  },
-  label: {
-    color: AccentColor,
   },
   caption: {
     flexDirection: 'row',

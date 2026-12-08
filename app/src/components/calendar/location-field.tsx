@@ -13,6 +13,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useLocationSearch } from '@/hooks/use-location-search';
 import { useTheme } from '@/hooks/use-theme';
+import { rowInk, type PressState } from '@/utils/feedback';
 
 type Props = {
   value: string;
@@ -72,10 +73,7 @@ export function LocationField({
               {index > 0 && <DashedLine />}
               <Pressable
                 accessibilityRole="button"
-                style={({ pressed }) => [
-                  styles.item,
-                  pressed && { backgroundColor: theme.backgroundSelected },
-                ]}
+                style={styles.item}
                 // onPressIn beats the input's blur — a tap can't lose the race
                 // against the suggestion list unmounting.
                 onPressIn={() => {
@@ -83,9 +81,15 @@ export function LocationField({
                   onChange(label);
                 }}
               >
-                <ThemedText type="small" numberOfLines={2}>
-                  {label}
-                </ThemedText>
+                {(state: PressState) => (
+                  <ThemedText
+                    type="small"
+                    numberOfLines={2}
+                    style={rowInk(state)}
+                  >
+                    {label}
+                  </ThemedText>
+                )}
               </Pressable>
             </View>
           ))}
