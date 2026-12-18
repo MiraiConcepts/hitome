@@ -276,8 +276,21 @@ async function staticFile(req: Request, url: URL): Promise<Response> {
   return new Response(null, { status: 404 });
 }
 
+/**
+ * Development: blue icons and a "(Dev)" name, so the installed dev app can't
+ * be mistaken for the real one. They live outside the app, so no build ships
+ * them; where they are missing (the e2e container) Metro's are served.
+ */
+const DEV_BRAND_DIR = join(import.meta.dir, '../../tooling/dev-brand');
+const DEV_BRAND = /^\/(manifest\.json|favicon\.png|icons\/[\w-]+\.png)$/;
+
 /** Development: everything that is not login or calendar goes to Metro. */
 async function devUpstream(req: Request, url: URL): Promise<Response> {
+  if (DEV_BRAND.test(url.pathname)) {
+    const file = Bun.file(join(DEV_BRAND_DIR, url.pathname));
+    if (await file.exists())
+      return new Response(file, { headers: { 'Cache-Control': 'no-cache' } });
+  }
   const headers = new Headers(req.headers);
   headers.delete('accept-encoding');
   const res = await fetch(`${DEV_UPSTREAM}${url.pathname}${url.search}`, {
