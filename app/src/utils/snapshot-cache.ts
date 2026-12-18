@@ -35,12 +35,20 @@ export function writeSnapshot(key: string, value: unknown): void {
  * url and etag — so a stale snapshot would not merely be out of date, it would
  * paint one server's events under another's name and aim an undo-delete at the
  * wrong host.
+ *
+ * `keepPrefs` spares the Settings choices (keys starting `prefs-`: the
+ * calendar for new events, each calendar's role, the default alert). The web
+ * login passes it: logging out and back in is usually the same person, whose
+ * choices should still be there, and a calendar URL left over from another
+ * account matches nothing and is ignored.
  */
-export async function clearSnapshots(): Promise<void> {
+export async function clearSnapshots(keepPrefs = false): Promise<void> {
   try {
     for (const entry of Paths.document.list()) {
-      if (entry instanceof File && /^snapshot-.*\.json$/.test(entry.name))
-        entry.delete();
+      if (!(entry instanceof File)) continue;
+      if (!/^snapshot-.*\.json$/.test(entry.name)) continue;
+      if (keepPrefs && entry.name.startsWith('snapshot-prefs-')) continue;
+      entry.delete();
     }
   } catch {
     // Same best-effort contract as the rest of this module.

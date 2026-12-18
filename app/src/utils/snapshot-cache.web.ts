@@ -33,10 +33,22 @@ export function writeSnapshot(key: string, value: unknown): void {
     });
 }
 
-/** Drop every snapshot — see the native twin for why a server change must. */
-export async function clearSnapshots(): Promise<void> {
+/**
+ * Drop every snapshot — see the native twin for why a server change must.
+ * `keepPrefs` spares the Settings choices (keys starting `prefs-`), for a
+ * log out and back in: see the native twin.
+ */
+export async function clearSnapshots(keepPrefs = false): Promise<void> {
   try {
-    await (await db()).clear(STORE);
+    const d = await db();
+    if (!keepPrefs) {
+      await d.clear(STORE);
+      return;
+    }
+    const tx = d.transaction(STORE, 'readwrite');
+    for (const key of await tx.store.getAllKeys())
+      if (!String(key).startsWith('prefs-')) void tx.store.delete(key);
+    await tx.done;
   } catch {
     // Same best-effort contract as the rest of this module.
   }

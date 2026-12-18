@@ -74,7 +74,7 @@ export async function recheckSession(): Promise<void> {
   const before = state.status;
   loading = readSession();
   if ((await loading) || before !== 'signed-in') return;
-  await clearSnapshots();
+  await clearSnapshots(true);
   publish({
     notice:
       'Your login stopped working. It may have changed, or you logged out on another device. Log in again.',
@@ -110,7 +110,7 @@ export async function logIn(
   }
   if (res.ok) {
     // Whatever an earlier login cached is not this one's to show.
-    await clearSnapshots();
+    await clearSnapshots(true);
     loading = readSession();
     publish({ notice: null });
     return (await loading) ? { ok: true } : { ok: false, failure: 'unknown' };
@@ -166,7 +166,7 @@ export async function logOut(everywhere = false): Promise<void> {
     });
   } finally {
     // The events this browser cached go with the login that fetched them.
-    await clearSnapshots();
+    await clearSnapshots(true);
     loading = Promise.resolve(false);
     publish({ status: 'signed-out', username: null, notice: null });
   }
