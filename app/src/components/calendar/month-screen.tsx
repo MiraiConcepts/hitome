@@ -941,22 +941,31 @@ export function MonthScreen() {
     [refresh]
   );
 
-  /** A search result: opened as a tap on the grid opens it, the grid moving
-   *  to its month behind the search (not for a hidden calendar's, which the
-   *  grid would not show). Search stays open under it. */
+  /** A search result: search closes and the grid goes to the event's month,
+   *  light crossing its day as it does today's. What the grid would not show
+   *  opens over the search instead: a discover event's page, a hidden
+   *  calendar's event in the editor. */
   function pickResult(event: CalEvent) {
     const role = roleOf(event.url, calendarRoles);
     if (role === 'tray') {
       openPage(event);
       return;
     }
-    if (role === 'shown')
-      gridRef.current?.scrollToMonth(
-        event.start.getFullYear(),
-        event.start.getMonth(),
-        false
-      );
-    setEditor({ mode: 'edit', event });
+    if (role !== 'shown') {
+      setEditor({ mode: 'edit', event });
+      return;
+    }
+    setSearching(false);
+    gridRef.current?.scrollToMonth(
+      event.start.getFullYear(),
+      event.start.getMonth(),
+      false
+    );
+    setSheen((prev) => ({
+      run: (prev?.run ?? 0) + 1,
+      day: event.start,
+      on: true,
+    }));
   }
 
   function goToday() {

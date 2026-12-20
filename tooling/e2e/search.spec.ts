@@ -3,8 +3,9 @@ import { expect, test, type Page } from "@playwright/test";
 // Search end to end: the header's magnifier (and /) opens it; every typed
 // word must start a word (accents ignored); a weekly event lists every date
 // and the agenda opens at today; a hidden calendar's events are found,
-// greyed; a cancelled one is crossed out; a result opens in the editor and
-// closing it goes back to the results. Its own calendars ("Search" and
+// greyed, and open in the editor over the results; a cancelled one is crossed
+// out; a shown calendar's result closes search and takes the grid to its
+// month. Its own calendars ("Search" and
 // "Search Hidden"), which no other spec touches.
 
 const RADICALE = process.env.E2E_RADICALE_URL ?? "http://radicale:5232";
@@ -139,14 +140,8 @@ test("search: words, repeats, hidden, cancelled, open and back", async ({
   await expect(rows(page)).toHaveCount(1, { timeout: 30_000 });
   await expect(rows(page).first()).toHaveCSS("opacity", "0.5");
 
-  // A cancelled one is crossed out.
-  await input(page).fill("searchoff");
-  await expect(rows(page)).toHaveCount(1, { timeout: 30_000 });
-  await expect(
-    rows(page).first().getByText("concert", { exact: false }),
-  ).toHaveCSS("text-decoration-line", "line-through");
-
-  // Open one, close it: back in the results, same words.
+  // The grid does not show it, so it opens in the editor; closed, back in
+  // the results, same words.
   await rows(page).first().click();
   await expect(page.getByTestId("event-editor")).toBeVisible();
   // At once, while the phone's sheet is still sliding up: it closes once
@@ -155,12 +150,25 @@ test("search: words, repeats, hidden, cancelled, open and back", async ({
   await expect(page.getByTestId("event-editor")).toHaveCount(0, {
     timeout: 15_000,
   });
-  await expect(input(page)).toHaveValue("searchoff");
+  await expect(input(page)).toHaveValue("searchsecret");
   await expect(rows(page)).toHaveCount(1);
 
-  // Escape closes search; / opens it again.
-  await page.keyboard.press("Escape");
+  // A cancelled one is crossed out.
+  await input(page).fill("searchoff");
+  await expect(rows(page)).toHaveCount(1, { timeout: 30_000 });
+  await expect(
+    rows(page).first().getByText("concert", { exact: false }),
+  ).toHaveCSS("text-decoration-line", "line-through");
+
+  // A shown calendar's: search closes and the grid is at the event.
+  await rows(page).first().click();
   await expect(page.getByTestId("search-screen")).toHaveCount(0);
+  await expect(page.getByTestId("event-editor")).toHaveCount(0);
+  await expect(page.getByText("Searchoff concert").first()).toBeInViewport();
+
+  // / opens search again; Escape closes it.
   await page.keyboard.press("/");
   await expect(input(page)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("search-screen")).toHaveCount(0);
 });
