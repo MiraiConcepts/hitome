@@ -3,8 +3,8 @@ import { expect, test, type Page } from "@playwright/test";
 // Search end to end: the header's magnifier (and /) opens it; every typed
 // word must start a word (accents ignored); a weekly event lists every date
 // and the agenda opens at today; a hidden calendar's events are found,
-// greyed, and open in the editor over the results; a cancelled one is crossed
-// out; a shown calendar's result closes search and takes the grid to its
+// greyed; a cancelled one is crossed out and opens in the editor over the
+// results; a result the grid draws closes search and takes the grid to its
 // month. Its own calendars ("Search" and
 // "Search Hidden"), which no other spec touches.
 
@@ -140,8 +140,15 @@ test("search: words, repeats, hidden, cancelled, open and back", async ({
   await expect(rows(page)).toHaveCount(1, { timeout: 30_000 });
   await expect(rows(page).first()).toHaveCSS("opacity", "0.5");
 
-  // The grid does not show it, so it opens in the editor; closed, back in
-  // the results, same words.
+  // A cancelled one is crossed out.
+  await input(page).fill("searchoff");
+  await expect(rows(page)).toHaveCount(1, { timeout: 30_000 });
+  await expect(
+    rows(page).first().getByText("concert", { exact: false }),
+  ).toHaveCSS("text-decoration-line", "line-through");
+
+  // The grid does not draw a cancelled event, so it opens in the editor;
+  // closed, back in the results, same words.
   await rows(page).first().click();
   await expect(page.getByTestId("event-editor")).toBeVisible();
   // At once, while the phone's sheet is still sliding up: it closes once
@@ -150,25 +157,23 @@ test("search: words, repeats, hidden, cancelled, open and back", async ({
   await expect(page.getByTestId("event-editor")).toHaveCount(0, {
     timeout: 15_000,
   });
-  await expect(input(page)).toHaveValue("searchsecret");
+  await expect(input(page)).toHaveValue("searchoff");
   await expect(rows(page)).toHaveCount(1);
 
-  // A cancelled one is crossed out.
-  await input(page).fill("searchoff");
-  await expect(rows(page)).toHaveCount(1, { timeout: 30_000 });
-  await expect(
-    rows(page).first().getByText("concert", { exact: false }),
-  ).toHaveCSS("text-decoration-line", "line-through");
+  // Escape closes search; / opens it again.
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("search-screen")).toHaveCount(0);
+  await page.keyboard.press("/");
+  await expect(input(page)).toBeFocused();
 
-  // A shown calendar's: search closes and the grid is at the event.
+  // One the grid draws: search closes and the grid is at its month, six
+  // years back.
+  await input(page).fill("cafe searchl");
+  await expect(rows(page)).toHaveCount(1, { timeout: 30_000 });
   await rows(page).first().click();
   await expect(page.getByTestId("search-screen")).toHaveCount(0);
   await expect(page.getByTestId("event-editor")).toHaveCount(0);
-  await expect(page.getByText("Searchoff concert").first()).toBeInViewport();
-
-  // / opens search again; Escape closes it.
-  await page.keyboard.press("/");
-  await expect(input(page)).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(page.getByTestId("search-screen")).toHaveCount(0);
+  await expect(page.getByText("Café Searchlunch").first()).toBeInViewport({
+    timeout: 30_000,
+  });
 });

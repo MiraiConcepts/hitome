@@ -943,15 +943,14 @@ export function MonthScreen() {
 
   /** A search result: search closes and the grid goes to the event's month,
    *  light crossing its day as it does today's. What the grid would not show
-   *  opens over the search instead: a discover event's page, a hidden
-   *  calendar's event in the editor. */
+   *  opens over the search instead: a discover event's page, and a hidden
+   *  calendar's event or a cancelled one in the editor. */
   function pickResult(event: CalEvent) {
-    const role = roleOf(event.url, calendarRoles);
-    if (role === 'tray') {
+    if (roleOf(event.url, calendarRoles) === 'tray') {
       openPage(event);
       return;
     }
-    if (role !== 'shown') {
+    if (!onCalendar(event, calendarRoles)) {
       setEditor({ mode: 'edit', event });
       return;
     }
