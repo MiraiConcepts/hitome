@@ -2,7 +2,8 @@
 // — no native imports, so it is tested under bun like caldav/ics.
 import ICAL from 'ical.js';
 
-import { applyRecurrence } from '@/caldav/rrule';
+import { timeInZone } from '@/caldav/ics';
+import { applyRecurrence, moveUntil } from '@/caldav/rrule';
 import type {
   AlarmInput,
   CalEvent,
@@ -453,6 +454,29 @@ export function remainingRule(rrule: string, fired: number): string {
   const data = recur.toJSON() as Record<string, unknown>;
   data.count = Math.max(1, recur.count - fired);
   return ICAL.Recur.fromData(data).toString();
+}
+
+/** A series' start as its row keeps it. */
+function seriesStart(row: StoreRow): ICAL.Time {
+  const ms = num(row.dtstart);
+  return num(row.allDay) === 1
+    ? localIcalTime(utcDayToLocal(ms), true)
+    : timeInZone(ms, str(row.eventTimezone));
+}
+
+/** The rule of a series that moved, its UNTIL moved along (see moveUntil).
+ *  Counted in the event's own zone, as the store repeats it. The same text
+ *  when nothing changes, or for several rules, which are left alone. */
+export function movedRule(
+  rrule: string,
+  before: StoreRow,
+  after: StoreRow
+): string {
+  const text = rrule.trim();
+  if (!/UNTIL=/i.test(text) || text.includes('\n')) return rrule;
+  const rule = ICAL.Recur.fromString(text);
+  const moved = moveUntil(rule, seriesStart(before), seriesStart(after));
+  return moved === rule ? rrule : moved.toString();
 }
 
 /** Reminder rows for an alert (none for null). */

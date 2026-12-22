@@ -4,7 +4,7 @@ import ICAL from 'ical.js';
 import { tzlib_get_ical_block } from 'timezones-ical-library';
 
 import { expandBetween } from './expand';
-import { applyRecurrence, masterVevent } from './rrule';
+import { applyRecurrence, masterVevent, moveUntil } from './rrule';
 import type {
   AlarmInput,
   CalEvent,
@@ -131,6 +131,28 @@ function deviceZone(): string | undefined {
   }
 }
 
+/** The VTIMEZONE for an IANA name; undefined for UTC, or a name with none. */
+function zoneDefinition(name: string | undefined): ICAL.Component | undefined {
+  if (!name || name === 'UTC' || name === 'Etc/UTC') return undefined;
+  let block: string | undefined;
+  try {
+    const found = tzlib_get_ical_block(name) as unknown;
+    block = Array.isArray(found) ? found[0] : undefined;
+  } catch {
+    block = undefined;
+  }
+  if (!block || !block.startsWith('BEGIN:VTIMEZONE')) return undefined;
+  return new ICAL.Component(ICAL.parse(block));
+}
+
+/** An instant (ms) in a named zone, or in UTC for one with no definition. */
+export function timeInZone(ms: number, name: string | undefined): ICAL.Time {
+  const definition = zoneDefinition(name);
+  return definition
+    ? zonedTime(new Date(ms), new ICAL.Timezone(definition))
+    : ICAL.Time.fromJSDate(new Date(ms), true);
+}
+
 /**
  * The zone a timed write uses, and its VTIMEZONE in the calendar (added when
  * missing). An event that already has a zone keeps it — like Google
@@ -151,16 +173,8 @@ function writeTimezone(
     if (embedded) return new ICAL.Timezone(embedded);
   }
   const name = typeof own === 'string' ? own : deviceZone();
-  if (!name || name === 'UTC' || name === 'Etc/UTC') return undefined;
-  let block: string | undefined;
-  try {
-    const found = tzlib_get_ical_block(name) as unknown;
-    block = Array.isArray(found) ? found[0] : undefined;
-  } catch {
-    block = undefined;
-  }
-  if (!block || !block.startsWith('BEGIN:VTIMEZONE')) return undefined;
-  const component = new ICAL.Component(ICAL.parse(block));
+  const component = zoneDefinition(name);
+  if (!component) return undefined;
   if (
     !vcalendar
       .getAllSubcomponents('vtimezone')
@@ -419,7 +433,10 @@ export function editPreserving(
     }
   }
   applyFieldChanges(vcalendar, vevent, changes, times);
-  if (times) shiftExceptions(vcalendar, vevent, before, clock);
+  if (times) {
+    shiftExceptions(vcalendar, vevent, before, clock);
+    moveRuleEnd(vevent, before);
+  }
   // After any DTSTART change — the weekdays rotation reads the new value.
   // The editor only emits these for rules/alarms it owns ('custom'/'foreign'
   // prefills never produce a change), so foreign data is never rewritten.
@@ -527,6 +544,17 @@ function shiftExceptions(
       const prop = v.getFirstProperty(name);
       if (prop) moved(prop);
     }
+  }
+}
+
+/** After a series moves from `before`, the day its rule ends on moves with
+ *  it (see moveUntil). */
+function moveRuleEnd(master: ICAL.Component, before: ICAL.Time): void {
+  const after = new ICAL.Event(master).startDate;
+  for (const prop of master.getAllProperties('rrule')) {
+    const rule = prop.getFirstValue() as ICAL.Recur;
+    const moved = moveUntil(rule, before, after);
+    if (moved !== rule) prop.setValue(moved);
   }
 }
 
@@ -810,6 +838,8 @@ export function splitSeries(
   // Where the rule had the occurrence: the new series starts from there.
   const before = occurrenceTime(master, recurrenceStart);
   applyFieldChanges(tail, first, changes, times);
+  // Before the edit's own rule, whose end is where it was put.
+  if (changes.start) moveRuleEnd(first, before);
   if (changes.recurrence !== undefined)
     applyRecurrence(first, changes.recurrence);
   tail.addSubcomponent(first);

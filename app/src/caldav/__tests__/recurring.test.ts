@@ -508,3 +508,120 @@ describe('isFirstOccurrence', () => {
     expect(isFirstOccurrence(WEEKLY, occ[1].recurrenceStart!)).toBe(false);
   });
 });
+
+describe('a rule that ends on a day, when the series moves', () => {
+  const HOUR = 3_600_000;
+  const DAY = 24 * HOUR;
+  // Mondays 5, 12, 19, 26 Oct, ending on the last one's start.
+  const UNTIL = WEEKLY.replace('COUNT=6', 'UNTIL=20261026T090000Z');
+  const by = (o: { start: Date; end: Date }, ms: number) => ({
+    start: new Date(o.start.getTime() + ms),
+    end: new Date(o.end.getTime() + ms),
+    allDay: false,
+  });
+  const dates = (ics: string) =>
+    expand(ics).map((o) => iso(o.start).slice(5, 13));
+
+  beforeAll(() => setWriteZone('UTC'));
+  afterAll(() => setWriteZone(undefined));
+
+  it('keeps the last occurrence of this and following, a week later', () => {
+    const third = expand(UNTIL)[2];
+    const { head, tail } = splitSeries(
+      UNTIL,
+      third.recurrenceStart!,
+      third,
+      by(third, 7 * DAY),
+      'tail'
+    );
+    expect(dates(head)).toEqual(['10-05T09', '10-12T09']);
+    expect(dates(tail)).toEqual(['10-26T09', '11-02T09']);
+  });
+
+  it('keeps every occurrence of the whole series, later or earlier', () => {
+    const second = expand(UNTIL)[1];
+    const moved = (ms: number) =>
+      dates(editPreserving(UNTIL, by(second, ms), second.start));
+    expect(moved(7 * DAY)).toEqual([
+      '10-12T09',
+      '10-19T09',
+      '10-26T09',
+      '11-02T09',
+    ]);
+    expect(moved(-7 * DAY)).toEqual([
+      '09-28T09',
+      '10-05T09',
+      '10-12T09',
+      '10-19T09',
+    ]);
+    // Later the same day: the last one starts after the old UNTIL.
+    expect(moved(HOUR)).toEqual([
+      '10-05T10',
+      '10-12T10',
+      '10-19T10',
+      '10-26T10',
+    ]);
+  });
+
+  it('keeps as many when the months are of different lengths', () => {
+    const monthly = WEEKLY.replace(
+      'FREQ=WEEKLY;COUNT=6',
+      'FREQ=MONTHLY;UNTIL=20261205T090000Z'
+    );
+    const first = expand(monthly)[0];
+    // 5 Oct to 5 Sep is 30 days, 5 Dec to 5 Nov 30; 5 Oct to 4 Sep is 31.
+    const out = editPreserving(monthly, by(first, -31 * DAY), first.start);
+    expect(dates(out)).toEqual(['09-04T09', '10-04T09', '11-04T09']);
+  });
+
+  it('moves an all-day end as a date', () => {
+    const allDay = WEEKLY_ALLDAY.replace(
+      'FREQ=WEEKLY',
+      'FREQ=WEEKLY;UNTIL=20261019'
+    );
+    const first = expand(allDay)[0];
+    const day = new Date(first.start);
+    day.setDate(day.getDate() + 7);
+    const out = editPreserving(
+      allDay,
+      { start: day, end: day, allDay: true },
+      first.start
+    );
+    expect(out).toMatch(/UNTIL=20261026(\r|\n|;)/);
+    expect(expand(out)).toHaveLength(3);
+  });
+
+  it('gives the end the new type when the series becomes all-day', () => {
+    const first = expand(UNTIL)[0];
+    const day = new Date(2026, 9, 5);
+    const out = editPreserving(
+      UNTIL,
+      { start: day, end: day, allDay: true },
+      first.start
+    );
+    expect(out).toMatch(/UNTIL=20261026(\r|\n|;)/);
+    expect(expand(out)).toHaveLength(4);
+  });
+
+  it('leaves an end set in the same edit where it was put', () => {
+    const third = expand(UNTIL)[2];
+    const changes = {
+      ...by(third, 7 * DAY),
+      recurrence: { preset: 'weekly' as const, until: new Date(2026, 10, 9) },
+    };
+    const { tail } = splitSeries(
+      UNTIL,
+      third.recurrenceStart!,
+      third,
+      changes,
+      'tail'
+    );
+    expect(dates(tail)).toEqual(['10-26T09', '11-02T09', '11-09T09']);
+  });
+
+  it('leaves the rule alone when only the title changes', () => {
+    expect(editPreserving(UNTIL, { summary: 'x' })).toContain(
+      'UNTIL=20261026T090000Z'
+    );
+  });
+});

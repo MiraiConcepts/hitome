@@ -216,6 +216,33 @@ describe('store backend', () => {
     ]);
   });
 
+  it.each([false, true])(
+    'moves the day a series ends on along with it (all-day: %p)',
+    async (allDay) => {
+      const span = (day: number) => ({
+        start: allDay ? new Date(2026, 9, day) : at(day),
+        end: allDay ? new Date(2026, 9, day) : at(day, 10),
+        allDay,
+      });
+      // Mondays 5, 12, 19 Oct.
+      await createEvent(
+        {
+          summary: 'Guitar',
+          ...span(5),
+          recurrence: { preset: 'weekly', until: new Date(2026, 9, 19) },
+        },
+        HOME
+      );
+      const all = await fetchMonth(FROM, TO);
+      await updateEvent(all[1], span(19), 'following');
+      const split = await fetchMonth(FROM, TO);
+      expect(titled(split, 'Guitar')).toEqual([5, 19, 26]);
+      const tail = split.find((e) => e.start.getDate() === 19)!;
+      await updateEvent(tail, span(12), 'all');
+      expect(titled(await fetchMonth(FROM, TO), 'Guitar')).toEqual([5, 12, 19]);
+    }
+  );
+
   it('deletes this occurrence, and undo brings it back', async () => {
     const all = await weekly();
     await deleteEvent(all[2], 'this');

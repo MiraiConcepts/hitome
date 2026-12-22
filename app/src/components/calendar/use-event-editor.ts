@@ -299,7 +299,9 @@ export function useEventEditor({
     if (recurrence.end.type === 'until') {
       const until = parseDay(recurrence.end.day);
       if (!until) return { error: 'Pick a repeat end date' };
-      if (recurrence.end.day < startDay)
+      // An end left as it was moves along with the series (see moveUntil).
+      const kept = event && recurEqual(recurrence, initial.recurrence);
+      if (!kept && recurrence.end.day < startDay)
         return { error: 'Repeat end is before the start' };
       input.until = until;
     } else if (recurrence.end.type === 'count') {

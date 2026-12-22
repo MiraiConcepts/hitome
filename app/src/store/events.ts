@@ -34,6 +34,7 @@ import {
   calendarUrl,
   firedBefore,
   instanceToEvent,
+  movedRule,
   parseCalendarUrl,
   parseEventUrl,
   remainingRule,
@@ -574,6 +575,9 @@ async function editSeries(
         keep ? (row.eventTimezone as string) : zone()
       )
     );
+    // The day the rule ends on moves along, unless the edit set the rule.
+    if (rule && changes.recurrence === undefined)
+      values.rrule = movedRule(rule, row, values as StoreRow);
   } else if (
     changes.recurrence !== undefined &&
     Boolean(rule) !== Boolean(row.rrule)

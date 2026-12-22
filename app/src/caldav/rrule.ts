@@ -84,6 +84,78 @@ export function applyRecurrence(
   vevent.updatePropertyWithValue('rrule', ICAL.Recur.fromData(data));
 }
 
+/** More occurrences than this and a rule's end is moved by days alone. */
+const MAX_WALK = 5000;
+
+/**
+ * A rule whose series moved from `before` to `after` (its start), its UNTIL
+ * moved along: by the same days, and then, where that would drop an
+ * occurrence or let in another (a month's length, a new time of day), to
+ * the last one, so the series keeps as many as it had. Left behind, UNTIL
+ * cut off the end of a series moved later. Takes the new start's value type
+ * when the series is toggled between all-day and timed. The rule itself when
+ * it has no UNTIL (a COUNT moves by itself) or nothing changes.
+ */
+export function moveUntil(
+  rule: ICAL.Recur,
+  before: ICAL.Time,
+  after: ICAL.Time
+): ICAL.Recur {
+  if (!rule.until) return rule;
+  const utc = ICAL.Timezone.utcTimezone;
+  const zone = after.isDate ? before.zone : after.zone;
+  const wall = (t: ICAL.Time) => (t.isDate ? t.clone() : t.convertToZone(zone));
+  const day = (t: ICAL.Time) => Date.UTC(t.year, t.month - 1, t.day);
+
+  let until = wall(rule.until);
+  if (before.isDate !== after.isDate && until.isDate !== after.isDate) {
+    until = after.isDate
+      ? ICAL.Time.fromData({
+          year: until.year,
+          month: until.month,
+          day: until.day,
+          isDate: true,
+        })
+      : ICAL.Time.fromData(
+          {
+            year: until.year,
+            month: until.month,
+            day: until.day,
+            hour: 23,
+            minute: 59,
+            second: 59,
+          },
+          zone
+        );
+  }
+  until.adjust(
+    Math.round((day(after) - day(wall(before))) / 86_400_000),
+    0,
+    0,
+    0
+  );
+  if (!until.isDate) until = until.convertToZone(utc);
+
+  let count = 0;
+  const old = rule.iterator(before);
+  while (count < MAX_WALK && old.next()) count++;
+  const data = rule.toJSON() as Record<string, unknown>;
+  delete data.until;
+  if (count > 0 && count < MAX_WALK) {
+    const moved = ICAL.Recur.fromData(data).iterator(after);
+    let last: ICAL.Time | null = null;
+    for (let i = 0; i < count; i++) last = moved.next()?.clone() ?? null;
+    const extra = last && moved.next();
+    if (
+      last &&
+      (last.compare(until) > 0 || (extra && extra.compare(until) <= 0))
+    )
+      until = last.isDate ? last : last.convertToZone(utc);
+  }
+  if (until.toICALString() === rule.until.toICALString()) return rule;
+  return ICAL.Recur.fromData({ ...data, until });
+}
+
 /** The series master (no RECURRENCE-ID); falls back to the first VEVENT. */
 export function masterVevent(vcalendar: ICAL.Component): ICAL.Component | null {
   const vevents = vcalendar.getAllSubcomponents('vevent');
